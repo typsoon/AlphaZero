@@ -156,21 +156,19 @@ def check_win_material(board, expected_ucis):
 
 
 def check_mate_in_2(board, expected_ucis):
-    if len(expected_ucis) != 1:
-        return False, "mate_in_2 puzzles must have exactly one expected first move"
-    uci = expected_ucis[0]
-    mv = chess.Move.from_uci(uci)
-    if mv not in board.legal_moves:
-        return False, f"{uci} is not legal"
     attacker = board.turn
     if forced_mate(board, 1, attacker):
         return False, "position is already mate_in_1, not mate_in_2"
-    b = board.copy()
-    b.push(mv)
-    if b.is_checkmate():
-        return False, f"{uci} is already checkmate, this is mate_in_1 not mate_in_2"
-    if not forced_mate(b, 2, attacker):
-        return False, f"{uci} does not force mate within 2 plies for the opponent"
+    for uci in expected_ucis:
+        mv = chess.Move.from_uci(uci)
+        if mv not in board.legal_moves:
+            return False, f"{uci} is not legal"
+        b = board.copy()
+        b.push(mv)
+        if b.is_checkmate():
+            return False, f"{uci} is already checkmate, this is mate_in_1 not mate_in_2"
+        if not forced_mate(b, 2, attacker):
+            return False, f"{uci} does not force mate within 2 plies for the opponent"
     return True, "OK"
 
 
