@@ -63,7 +63,7 @@ int main(int argc, char *argv[]) {
         std::optional<c10::cuda::CUDAStream> copy_stream;
         torch::Tensor pinned_index;
         torch::Tensor pinned_gathered;
-        std::mt19937 gen(0);
+        std::mt19937 gen(0); // NOLINT(*-msc32-c,*-msc51-cpp,bugprone-random-generator-seed)
         std::uniform_int_distribution<int> dist(1, 64);
         std::uniform_int_distribution<int> action_dist(0, 20479);
         for (int i = 0; i < 300; ++i) {
