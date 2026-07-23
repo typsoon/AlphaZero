@@ -48,7 +48,7 @@ ChessEncoderV2History::ChessEncoderV2History(int history) : history_(history) {
 }
 
 void ChessEncoderV2History::write_canonical_state(const GameState &state, float *out_buffer) const {
-    const Chess &game = static_cast<const Chess &>(state);
+    const Chess &game = dynamic_cast<const Chess &>(state);
     int total_planes = kHistoryPlanes * history_ + kAuxiliaryPlanes;
     std::fill(out_buffer, out_buffer + static_cast<std::ptrdiff_t>(total_planes) * 64, 0.0f);
 
