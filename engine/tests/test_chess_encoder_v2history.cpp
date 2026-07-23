@@ -12,9 +12,9 @@ TEST(ChessEncoderV2HistoryTests, RejectsUnsupportedHistoryLengths) {
     CHECK_THROWS(std::invalid_argument, ChessEncoderV2History(0));
     CHECK_THROWS(std::invalid_argument, ChessEncoderV2History(3));
     // 1, 4, 8 must NOT throw.
-    ChessEncoderV2History(1);
-    ChessEncoderV2History(4);
-    ChessEncoderV2History(8);
+    ChessEncoderV2History e1(1);
+    ChessEncoderV2History e4(4);
+    ChessEncoderV2History e8(8);
 }
 
 TEST(ChessEncoderV2HistoryTests, StateShapeMatchesFormula) {
@@ -112,14 +112,14 @@ TEST(ChessEncoderV2HistoryTests, RepetitionFlagsSetOnActualRepeat) {
     encoder.write_canonical_state(game, tensor.data());
     // Current position (frame 0) has occurred once before -> reps-before=1 ->
     // plane 12 set, plane 13 not.
-    CHECK_EQUAL(1.0f, tensor[12 * 64]);
-    CHECK_EQUAL(0.0f, tensor[13 * 64]);
+    CHECK_EQUAL(1.0f, tensor[12 * 64ULL]);
+    CHECK_EQUAL(0.0f, tensor[13 * 64ULL]);
 
     knight_shuffle(); // position recurs again (3rd occurrence)
     encoder.write_canonical_state(game, tensor.data());
     // reps-before clamped to 2 -> both plane 12 and 13 set.
-    CHECK_EQUAL(1.0f, tensor[12 * 64]);
-    CHECK_EQUAL(1.0f, tensor[13 * 64]);
+    CHECK_EQUAL(1.0f, tensor[12 * 64ULL]);
+    CHECK_EQUAL(1.0f, tensor[13 * 64ULL]);
 }
 
 TEST(ChessEncoderV2HistoryTests, ResetAndSetCustomStateClearHistory) {
