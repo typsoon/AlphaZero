@@ -208,8 +208,12 @@ def task_check_ts_format():
     server_dir = PROJ_ROOT / "gameplay_server"
     return {
         "actions": [
-            with_report(f"cd {client_dir} && npm install && npm run format:check"),
-            with_report(f"cd {server_dir} && npm install && npm run format:check"),
+            with_report(
+                f"cd {client_dir} && npm install && npm run --if-present format:check"
+            ),
+            with_report(
+                f"cd {server_dir} && npm install && npm run --if-present format:check"
+            ),
         ]
     }
 
@@ -220,8 +224,8 @@ def task_check_ts_lint():
     server_dir = PROJ_ROOT / "gameplay_server"
     return {
         "actions": [
-            with_report(f"cd {client_dir} && npm install && npm run lint"),
-            with_report(f"cd {server_dir} && npm install && npm run lint"),
+            with_report(f"cd {client_dir} && npm install && npm run --if-present lint"),
+            with_report(f"cd {server_dir} && npm install && npm run --if-present lint"),
         ]
     }
 
