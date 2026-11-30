@@ -10,7 +10,10 @@
 #include "resignation.hpp"
 #include <c10/core/Device.h>
 #include <c10/core/DeviceType.h>
+#if __has_include(<cuda_runtime_api.h>) && __has_include(<c10/cuda/impl/cuda_cmake_macros.h>)
 #include <cuda_runtime_api.h>
+#define ALPHAZERO_HAS_CUDA_RUNTIME 1
+#endif
 #include <memory>
 #include <omp.h>
 #include <random>
@@ -218,6 +221,7 @@ void self_play(std::shared_ptr<Game> initial_game, std::string network_path,
     // from Python training (python/__main__.py's model.to(device) already
     // created the process's CUDA context earlier), so this only takes effect for
     // this binary's own standalone callers (e.g. the profiling harness).
+#ifdef ALPHAZERO_HAS_CUDA_RUNTIME
     if (device.is_cuda()) {
         cudaError_t flag_status = cudaSetDeviceFlags(cudaDeviceScheduleBlockingSync);
         if (flag_status != cudaSuccess) {
@@ -227,6 +231,7 @@ void self_play(std::shared_ptr<Game> initial_game, std::string network_path,
                          cudaGetErrorString(flag_status));
         }
     }
+#endif
 
     // wait_for_count must exceed mcts_batch_size by a real margin: a single thread's
     // one round of a full search submits up to mcts_batch_size states in one

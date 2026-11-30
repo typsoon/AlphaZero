@@ -481,7 +481,9 @@ class DynamicBatcher {
             // sync (rather than something scoped to just the specific streams
             // involved) sidesteps needing to pin down every stream TensorRT's
             // runtime might use internally.
+#ifdef ALPHAZERO_HAS_CUDA_STREAM
             c10::cuda::device_synchronize();
+#endif
         }
 
         {
