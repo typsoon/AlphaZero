@@ -90,5 +90,8 @@ jobs:
         cache: 'npm'
         cache-dependency-path: 'gameplay_server/package-lock.json'
 
+    - name: Install gameplay server dependencies
+      run: npm ci --prefix gameplay_server
+
     - name: Run repository checks
       run: doit check_all
