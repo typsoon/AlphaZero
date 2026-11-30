@@ -154,8 +154,8 @@ bool parse_inference_server_args(int argc, char *argv[], InferenceServerArgs &ar
             continue;
         }
         std::string full_search_prob_str;
-        if (read_option_value(i, argc, argv, arg, "--full-search-probability",
-                              full_search_prob_str, error)) {
+        if (read_option_value(i, argc, argv, arg, "--full-search-probability", full_search_prob_str,
+                              error)) {
             try {
                 args.full_search_probability = std::stof(full_search_prob_str);
             } catch (const std::exception &) {
