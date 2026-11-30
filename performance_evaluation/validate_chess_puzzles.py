@@ -29,12 +29,28 @@ import chess
 from python.utils import PROJ_ROOT
 
 PIECE_MAP = {
-    "P": 1, "N": 2, "B": 3, "R": 4, "Q": 5, "K": 6,
-    "p": -1, "n": -2, "b": -3, "r": -4, "q": -5, "k": -6,
+    "P": 1,
+    "N": 2,
+    "B": 3,
+    "R": 4,
+    "Q": 5,
+    "K": 6,
+    "p": -1,
+    "n": -2,
+    "b": -3,
+    "r": -4,
+    "q": -5,
+    "k": -6,
 }
 INV_PIECE_MAP = {v: k for k, v in PIECE_MAP.items()}
 INV_PROMO = {0: "", 1: "q", 2: "r", 3: "n", 4: "b"}
-PIECE_VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
+PIECE_VALUES = {
+    chess.PAWN: 1,
+    chess.KNIGHT: 3,
+    chess.BISHOP: 3,
+    chess.ROOK: 5,
+    chess.QUEEN: 9,
+}
 
 
 def rc_to_square_name(row, col):
@@ -218,7 +234,16 @@ def process_puzzle(file_path):
 def main():
     files = [
         Path(p)
-        for p in glob.glob(str(PROJ_ROOT / "performance_evaluation" / "games" / "chess" / "*" / "*.json"))
+        for p in glob.glob(
+            str(
+                PROJ_ROOT
+                / "performance_evaluation"
+                / "games"
+                / "chess"
+                / "*"
+                / "*.json"
+            )
+        )
     ]
 
     all_ok = True
