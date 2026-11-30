@@ -35,7 +35,9 @@ def load_net(path: str, device: torch.device):
     return net.eval(), int(ckpt["init_args"]["input_channels"])
 
 
-def build_onnx_trt(net, channels, opt_batch, max_batch, onnx_path, timing_cache_path=None):
+def build_onnx_trt(
+    net, channels, opt_batch, max_batch, onnx_path, timing_cache_path=None
+):
     """torch.onnx.export -> TensorRT FP16 engine. Returns (engine, build_s).
 
     build_s times ONLY builder.build_serialized_network (the part a timing cache
@@ -46,14 +48,19 @@ def build_onnx_trt(net, channels, opt_batch, max_batch, onnx_path, timing_cache_
 
     dummy = torch.randn(opt_batch, channels, 8, 8, device=next(net.parameters()).device)
     torch.onnx.export(
-        net, dummy, onnx_path,
-        input_names=["input"], output_names=["policy", "value"],
+        net,
+        dummy,
+        onnx_path,
+        input_names=["input"],
+        output_names=["policy", "value"],
         dynamic_axes={"input": {0: "b"}, "policy": {0: "b"}, "value": {0: "b"}},
         opset_version=17,
     )
     logger = trt.Logger(trt.Logger.ERROR)
     builder = trt.Builder(logger)
-    network = builder.create_network(1 << int(trt.NetworkDefinitionCreationFlag.EXPLICIT_BATCH))
+    network = builder.create_network(
+        1 << int(trt.NetworkDefinitionCreationFlag.EXPLICIT_BATCH)
+    )
     parser = trt.OnnxParser(network, logger)
     if not parser.parse(open(onnx_path, "rb").read()):
         raise RuntimeError(
@@ -63,12 +70,21 @@ def build_onnx_trt(net, channels, opt_batch, max_batch, onnx_path, timing_cache_
     cfg = builder.create_builder_config()
     cfg.set_flag(trt.BuilderFlag.FP16)
     prof = builder.create_optimization_profile()
-    prof.set_shape("input", (1, channels, 8, 8), (opt_batch, channels, 8, 8), (max_batch, channels, 8, 8))
+    prof.set_shape(
+        "input",
+        (1, channels, 8, 8),
+        (opt_batch, channels, 8, 8),
+        (max_batch, channels, 8, 8),
+    )
     cfg.add_optimization_profile(prof)
 
     tcache = None
     if timing_cache_path is not None:
-        data = open(timing_cache_path, "rb").read() if os.path.exists(timing_cache_path) else b""
+        data = (
+            open(timing_cache_path, "rb").read()
+            if os.path.exists(timing_cache_path)
+            else b""
+        )
         tcache = cfg.create_timing_cache(data)
         cfg.set_timing_cache(tcache, ignore_mismatch=False)
 
@@ -140,7 +156,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--network-path", required=True)
     ap.add_argument("--batch-sizes", type=int, nargs="+", default=[1, 32, 256, 512])
-    ap.add_argument("--opt-batch", type=int, default=256, help="TRT optimization-profile opt batch")
+    ap.add_argument(
+        "--opt-batch", type=int, default=256, help="TRT optimization-profile opt batch"
+    )
     ap.add_argument("--iters", type=int, default=100)
     args = ap.parse_args()
 
@@ -149,7 +167,9 @@ def main():
     max_batch = max(args.batch_sizes)
     opt_batch = min(args.opt_batch, max_batch)
     stem = Path(args.network_path).stem
-    print(f"loaded {args.network_path} (channels={channels}); opt_batch={opt_batch} max_batch={max_batch}\n")
+    print(
+        f"loaded {args.network_path} (channels={channels}); opt_batch={opt_batch} max_batch={max_batch}\n"
+    )
 
     scripted = torch.jit.script(net).eval()
     onnx_path = f"/tmp/bench_{stem}.onnx"
@@ -159,23 +179,35 @@ def main():
     # Cold build populates+writes the timing cache; the warm build reuses it.
     # Weights don't affect kernel timing, so the warm case is exactly the
     # training per-iteration recompile (same architecture, new weights).
-    onnx_engine, onnx_cold = build_onnx_trt(net, channels, opt_batch, max_batch, onnx_path, cache_path)
-    _, onnx_warm = build_onnx_trt(net, channels, opt_batch, max_batch, onnx_path, cache_path)
-    torch_trt_mod, ttrt_compile = build_torch_trt(net, opt_batch, max_batch, f"/tmp/bench_{stem}.pt_trt")
+    onnx_engine, onnx_cold = build_onnx_trt(
+        net, channels, opt_batch, max_batch, onnx_path, cache_path
+    )
+    _, onnx_warm = build_onnx_trt(
+        net, channels, opt_batch, max_batch, onnx_path, cache_path
+    )
+    torch_trt_mod, ttrt_compile = build_torch_trt(
+        net, opt_batch, max_batch, f"/tmp/bench_{stem}.pt_trt"
+    )
 
     print("=== COMPILE TIME (TRT build only) ===")
     print(f"  onnx-trt  cold cache : {onnx_cold:6.1f}s")
-    print(f"  onnx-trt  WARM cache : {onnx_warm:6.1f}s  ({onnx_cold / onnx_warm:.1f}x faster - the per-iteration recompile case)")
+    print(
+        f"  onnx-trt  WARM cache : {onnx_warm:6.1f}s  ({onnx_cold / onnx_warm:.1f}x faster - the per-iteration recompile case)"
+    )
     print(f"  torch-trt (no cache) : {ttrt_compile:6.1f}s\n")
 
     print("=== INFERENCE (ms/call, and speedup vs scripted) ===")
-    print(f"{'batch':>6} {'scripted':>10} {'onnx-trt':>10} {'torch-trt':>10}   {'onnx x':>7} {'torch x':>7}")
+    print(
+        f"{'batch':>6} {'scripted':>10} {'onnx-trt':>10} {'torch-trt':>10}   {'onnx x':>7} {'torch x':>7}"
+    )
     for b in args.batch_sizes:
         x = torch.randn(b, channels, 8, 8, device=device)
         ts = time_module(scripted, x, args.iters) * 1e3
         to = time_trt_engine(onnx_engine, x, args.iters) * 1e3
         tt = time_module(torch_trt_mod, x, args.iters) * 1e3
-        print(f"{b:>6} {ts:>10.3f} {to:>10.3f} {tt:>10.3f}   {ts / to:>6.2f}x {ts / tt:>6.2f}x")
+        print(
+            f"{b:>6} {ts:>10.3f} {to:>10.3f} {tt:>10.3f}   {ts / to:>6.2f}x {ts / tt:>6.2f}x"
+        )
 
 
 if __name__ == "__main__":
