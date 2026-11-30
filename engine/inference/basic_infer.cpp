@@ -2,8 +2,11 @@
 #include "inferer.hpp"
 #include <ATen/core/TensorBody.h>
 #include <ATen/core/dispatch/Dispatcher.h>
+#if __has_include(<c10/cuda/impl/cuda_cmake_macros.h>)
 #include <c10/cuda/CUDAGuard.h>
 #include <c10/cuda/CUDAStream.h>
+#define ALPHAZERO_HAS_CUDA_STREAM 1
+#endif
 #include <condition_variable>
 #include <connect4.hpp>
 #include <cstddef>
@@ -60,7 +63,9 @@ class DynamicBatcher {
     // in-flight kernels finished, even though nothing about the call itself required
     // that (measured: ~3-5ms stalls on ~10-25% of calls, matching TRT's per-batch
     // kernel time). Only used/initialized when device is CUDA.
+#ifdef ALPHAZERO_HAS_CUDA_STREAM
     std::optional<c10::cuda::CUDAStream> copy_stream;
+#endif
 
     std::vector<inference_result>
     execute_tensor_batch(torch::Tensor batched, const std::vector<int> &legal_actions_flat,
@@ -93,13 +98,16 @@ class DynamicBatcher {
             //     copy of that size should. Running everything on one stream makes
             //     this same-stream by construction - ordering is automatic via
             //     program order, no event handoff needed at all.
+#ifdef ALPHAZERO_HAS_CUDA_STREAM
             if (!copy_stream.has_value() && device.is_cuda()) {
-                copy_stream = c10::cuda::getStreamFromPool(/*isHighPriority=*/false, device.index());
+                copy_stream =
+                    c10::cuda::getStreamFromPool(/*isHighPriority=*/false, device.index());
             }
             std::optional<c10::cuda::CUDAStreamGuard> stream_guard;
             if (device.is_cuda()) {
                 stream_guard.emplace(*copy_stream);
             }
+#endif
 
             auto result = infer_method({batched});
             auto outputs = result.toTuple()->elements();
@@ -191,7 +199,9 @@ class DynamicBatcher {
                 // Everything above (forward pass, gather, both D2H copies) ran on
                 // copy_stream, so waiting on it alone - rather than the whole device -
                 // is sufficient and avoids blocking on unrelated device activity.
+#ifdef ALPHAZERO_HAS_CUDA_STREAM
                 copy_stream->synchronize();
+#endif
 
                 // Below we extract every value any consumer will need into private
                 // per-result vectors before this function returns, so gathered_host/
@@ -476,11 +486,12 @@ static void enable_cudagraphs_if_requested(torch::Device device) {
     auto op = c10::Dispatcher::singleton().findSchema({"tensorrt::set_cudagraphs_mode", ""});
     if (!op.has_value()) {
         spdlog::warn("tensorrt::set_cudagraphs_mode op not found; CUDAGraphs mode not enabled "
-                    "(is libtorchtrt.so actually loaded?)");
+                     "(is libtorchtrt.so actually loaded?)");
         return;
     }
     op->typed<void(int64_t)>().call(kSubgraphCudagraphs);
-    spdlog::info("CUDAGraphs mode enabled for TensorRT inference (ALPHAZERO_ENABLE_CUDAGRAPHS set)");
+    spdlog::info(
+        "CUDAGraphs mode enabled for TensorRT inference (ALPHAZERO_ENABLE_CUDAGRAPHS set)");
 }
 #endif
 
