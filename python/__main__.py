@@ -504,7 +504,9 @@ if __name__ == "__main__":
     replay_buffer_tag = compute_tag(
         args.game, args.network_arch, args.chess_encoder_history
     )
-    replay_buffer_state_shape = list(encoder.state_shape()) if encoder is not None else None
+    replay_buffer_state_shape = (
+        list(encoder.state_shape()) if encoder is not None else None
+    )
 
     if args.log_dir == "":
         log_dir = None
