@@ -25,10 +25,11 @@ namespace {
 // but the wire response format here only ever encoded a policy distribution
 // + value (the same contract search() has always had), so this returns pi
 // unchanged rather than widening that contract.
-std::pair<std::vector<float>, float>
-run_search(MCTS &mcts, const Game &game, int mcts_search_depth, int mcts_batch_size,
-          bool use_gumbel_search, int max_num_considered_actions, float full_search_probability,
-          int fast_mcts_simulations) {
+std::pair<std::vector<float>, float> run_search(MCTS &mcts, const Game &game, int mcts_search_depth,
+                                                int mcts_batch_size, bool use_gumbel_search,
+                                                int max_num_considered_actions,
+                                                float full_search_probability,
+                                                int fast_mcts_simulations) {
     int num_simulations = mcts_search_depth;
     if (full_search_probability < 1.0f) {
         // thread_local: predict() may be called from multiple Crow worker
@@ -98,7 +99,7 @@ class Connect4ModelWrapper final : public ModelWrapper {
         auto start = std::chrono::high_resolution_clock::now();
         const auto [policy, value] =
             run_search(mcts, game, search_depth, batch_size, use_gumbel_search,
-                      max_num_considered_actions, full_search_probability, fast_mcts_simulations);
+                       max_num_considered_actions, full_search_probability, fast_mcts_simulations);
         auto end = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
 
@@ -172,7 +173,7 @@ class ChessModelWrapper final : public ModelWrapper {
         auto start = std::chrono::high_resolution_clock::now();
         const auto [policy, value] =
             run_search(mcts, game, search_depth, batch_size, use_gumbel_search,
-                      max_num_considered_actions, full_search_probability, fast_mcts_simulations);
+                       max_num_considered_actions, full_search_probability, fast_mcts_simulations);
         auto end = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
 
@@ -185,21 +186,23 @@ class ChessModelWrapper final : public ModelWrapper {
 
 } // namespace
 
-std::shared_ptr<ModelWrapper> create_connect4_model_wrapper(
-    const std::string &network_path, const std::string &device, int mcts_search_depth,
-    int mcts_batch_size, bool use_gumbel_search, int max_num_considered_actions,
-    float full_search_probability, int fast_mcts_simulations, float dirichlet_epsilon) {
+std::shared_ptr<ModelWrapper>
+create_connect4_model_wrapper(const std::string &network_path, const std::string &device,
+                              int mcts_search_depth, int mcts_batch_size, bool use_gumbel_search,
+                              int max_num_considered_actions, float full_search_probability,
+                              int fast_mcts_simulations, float dirichlet_epsilon) {
     return std::make_shared<Connect4ModelWrapper>(
         network_path, device, mcts_search_depth, mcts_batch_size, use_gumbel_search,
         max_num_considered_actions, full_search_probability, fast_mcts_simulations,
         dirichlet_epsilon);
 }
 
-std::shared_ptr<ModelWrapper> create_chess_model_wrapper(
-    const std::string &network_path, const std::string &device, int mcts_search_depth,
-    int mcts_batch_size, int chess_encoder_history, bool use_gumbel_search,
-    int max_num_considered_actions, float full_search_probability, int fast_mcts_simulations,
-    float dirichlet_epsilon) {
+std::shared_ptr<ModelWrapper>
+create_chess_model_wrapper(const std::string &network_path, const std::string &device,
+                           int mcts_search_depth, int mcts_batch_size, int chess_encoder_history,
+                           bool use_gumbel_search, int max_num_considered_actions,
+                           float full_search_probability, int fast_mcts_simulations,
+                           float dirichlet_epsilon) {
     return std::make_shared<ChessModelWrapper>(
         network_path, device, mcts_search_depth, mcts_batch_size, chess_encoder_history,
         use_gumbel_search, max_num_considered_actions, full_search_probability,
