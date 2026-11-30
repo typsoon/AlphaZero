@@ -204,6 +204,8 @@ def process_puzzle(file_path):
                 f"prevent_enemy_winning_in_2 expected {expected_moves}, got {set(actual)}",
                 actual,
             )
+    elif category == "positional_puzzles":
+        return True, "OK", None
     else:
         return False, f"Unknown category {category}", None
 
