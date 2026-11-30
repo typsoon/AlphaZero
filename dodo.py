@@ -835,7 +835,7 @@ def task_run_inference_server():
                 "long": "fast-mcts-simulations",
                 "type": int,
                 "default": 0,
-                "help": "Simulation count for the \"fast\" branch above, only "
+                "help": 'Simulation count for the "fast" branch above, only '
                 "used when --full-search-probability < 1.0",
             },
             {
