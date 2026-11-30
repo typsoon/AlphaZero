@@ -76,7 +76,7 @@ jobs:
       run: |
         mkdir build
         cd build
-        cmake .. -DCMAKE_PREFIX_PATH=${{ env.LIBTORCH_PATH }} -DBUILD_TESTS=ON -DVCPKG_MANIFEST_FEATURES=test -DCMAKE_TOOLCHAIN_FILE=../vcpkg/scripts/buildsystems/vcpkg.cmake -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
+        cmake .. -DCMAKE_PREFIX_PATH=${{ env.LIBTORCH_PATH }} -DPython3_EXECUTABLE="$(command -v python)" -DBUILD_TESTS=ON -DVCPKG_MANIFEST_FEATURES=test -DCMAKE_TOOLCHAIN_FILE=../vcpkg/scripts/buildsystems/vcpkg.cmake -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
 
     - name: Build C++ components
       run: |
