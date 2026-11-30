@@ -72,18 +72,18 @@ endif()
 # headers (NvInfer.h), which pip's `tensorrt` package doesn't ship (Python
 # bindings + runtime .so only) - set
 # -DALPHAZERO_TENSORRT_INCLUDE_DIR=/path/to/TensorRT-X.Y.Z/include (a manually
-# downloaded SDK - see the machine-local skill) to enable. Only actually
-# turned on when the header version's major matches the active venv's pip
-# `tensorrt` runtime major version too: TensorRT's C++ ABI isn't guaranteed
-# stable across major versions, so compiling classes against one major
-# version's headers and then linking/running against a different major
-# version's runtime .so isn't safe.
+# downloaded SDK - see the machine-local skill) to enable. Only actually turned
+# on when the header version's major matches the active venv's pip `tensorrt`
+# runtime major version too: TensorRT's C++ ABI isn't guaranteed stable across
+# major versions, so compiling classes against one major version's headers and
+# then linking/running against a different major version's runtime .so isn't
+# safe.
 set(ALPHAZERO_TENSORRT_INCLUDE_DIR
     ""
     CACHE PATH "Path to a TensorRT SDK's include/ dir (NvInfer.h)")
 
-if(ALPHAZERO_TENSORRT_INCLUDE_DIR AND EXISTS
-                                       "${ALPHAZERO_TENSORRT_INCLUDE_DIR}/NvInfer.h")
+if(ALPHAZERO_TENSORRT_INCLUDE_DIR
+   AND EXISTS "${ALPHAZERO_TENSORRT_INCLUDE_DIR}/NvInfer.h")
   set(_trt_pylib_script
       "import tensorrt as trt, tensorrt_libs, os\n\
 print('TRT_RUNTIME_MAJOR=' + trt.__version__.split('.')[0])\n\
@@ -98,22 +98,25 @@ print('TRT_RUNTIME_LIBDIR=' + os.path.dirname(tensorrt_libs.__file__))")
   string(REGEX MATCH "TRT_RUNTIME_LIBDIR=([^\n]*)" _m2 "${_trt_py_out}")
   set(_trt_runtime_libdir "${CMAKE_MATCH_1}")
 
-  file(STRINGS "${ALPHAZERO_TENSORRT_INCLUDE_DIR}/NvInferVersion.h" _hdr_major_lines
-       REGEX "define TRT_MAJOR_ENTERPRISE|define TRT_MAJOR ")
+  file(STRINGS "${ALPHAZERO_TENSORRT_INCLUDE_DIR}/NvInferVersion.h"
+       _hdr_major_lines REGEX "define TRT_MAJOR_ENTERPRISE|define TRT_MAJOR ")
   string(REGEX MATCH "([0-9]+)" _hdr_major "${_hdr_major_lines}")
 
   if(_trt_py_found EQUAL 0
      AND _trt_runtime_libdir
      AND _hdr_major STREQUAL "${_trt_runtime_major}")
     message(
-      STATUS "Native TensorRT engine loading ENABLED: headers+runtime both major v${_hdr_major}"
+      STATUS
+        "Native TensorRT engine loading ENABLED: headers+runtime both major v${_hdr_major}"
     )
-    # PUBLIC (not PRIVATE): consumers that also want to touch the TensorRT
-    # C++ API directly - e.g. engine/tests/test_inference_backend.cpp's
+    # PUBLIC (not PRIVATE): consumers that also want to touch the TensorRT C++
+    # API directly - e.g. engine/tests/test_inference_backend.cpp's
     # native-engine test fixture - need this include dir too, not just the
     # ALPHAZERO_NATIVE_TRT_ENGINE compile definition below.
-    target_include_directories(inference PUBLIC "${ALPHAZERO_TENSORRT_INCLUDE_DIR}")
-    target_link_libraries(inference "${_trt_runtime_libdir}/libnvinfer.so.${_hdr_major}")
+    target_include_directories(inference
+                               PUBLIC "${ALPHAZERO_TENSORRT_INCLUDE_DIR}")
+    target_link_libraries(inference
+                          "${_trt_runtime_libdir}/libnvinfer.so.${_hdr_major}")
     target_compile_definitions(inference PUBLIC ALPHAZERO_NATIVE_TRT_ENGINE=1)
     set_property(
       TARGET inference
@@ -131,7 +134,10 @@ print('TRT_RUNTIME_LIBDIR=' + os.path.dirname(tensorrt_libs.__file__))")
         "matching major version)")
   endif()
 else()
-  message(STATUS "Native TensorRT engine loading disabled: ALPHAZERO_TENSORRT_INCLUDE_DIR not set")
+  message(
+    STATUS
+      "Native TensorRT engine loading disabled: ALPHAZERO_TENSORRT_INCLUDE_DIR not set"
+  )
 endif()
 
 target_include_directories(inference PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
