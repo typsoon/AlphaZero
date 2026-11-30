@@ -116,7 +116,8 @@ class TensorRTInferenceBackend : public InferenceBackend {
         c10::cuda::CUDAGuard guard(device);
 
         std::ifstream f(path, std::ios::binary);
-        std::vector<char> data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        std::vector<char> data((std::istreambuf_iterator<char>(f)),
+                               std::istreambuf_iterator<char>());
         if (data.empty()) {
             throw std::runtime_error("TensorRT engine file '" + path + "' is empty or unreadable");
         }
@@ -149,9 +150,8 @@ class TensorRTInferenceBackend : public InferenceBackend {
             }
         }
         if (input_name.empty() || policy_name.empty() || value_name.empty()) {
-            throw std::runtime_error(
-                "TensorRT engine '" + path +
-                "' doesn't have the expected input/policy/value tensor names");
+            throw std::runtime_error("TensorRT engine '" + path +
+                                     "' doesn't have the expected input/policy/value tensor names");
         }
     }
 
@@ -948,7 +948,7 @@ static bool looks_like_torchscript_zip(const std::string &path) {
 }
 
 static std::shared_ptr<InferenceBackend> get_network_func(std::string network_file_path,
-                                                           torch::Device device) {
+                                                          torch::Device device) {
     if (!std::filesystem::exists(network_file_path)) {
         spdlog::error("File {} doesn't exist", network_file_path);
         throw std::runtime_error("Network file not found");
@@ -958,13 +958,12 @@ static std::shared_ptr<InferenceBackend> get_network_func(std::string network_fi
 #ifdef ALPHAZERO_NATIVE_TRT_ENGINE
         return std::make_shared<TensorRTInferenceBackend>(network_file_path, device);
 #else
-        spdlog::error(
-            "Network file '{}' is not a TorchScript archive (no ZIP magic) - it looks "
-            "like a raw TensorRT engine (e.g. network.py's backend=\"onnx\" path), which "
-            "this binary cannot load: it has no TensorRT SDK headers (NvInfer.h) linked "
-            "in. Use a scripted (.pt_scripted) or torch_tensorrt-compiled (.pt_trt via "
-            "backend=\"torch_tensorrt\") checkpoint instead.",
-            network_file_path);
+        spdlog::error("Network file '{}' is not a TorchScript archive (no ZIP magic) - it looks "
+                      "like a raw TensorRT engine (e.g. network.py's backend=\"onnx\" path), which "
+                      "this binary cannot load: it has no TensorRT SDK headers (NvInfer.h) linked "
+                      "in. Use a scripted (.pt_scripted) or torch_tensorrt-compiled (.pt_trt via "
+                      "backend=\"torch_tensorrt\") checkpoint instead.",
+                      network_file_path);
         throw std::runtime_error(
             "Network file is a raw TensorRT engine, not a loadable TorchScript archive");
 #endif
@@ -976,8 +975,7 @@ static std::shared_ptr<InferenceBackend> get_network_func(std::string network_fi
             void *handle = dlopen(ALPHAZERO_TRT_LIB_PATH, RTLD_NOW | RTLD_GLOBAL);
             if (handle == nullptr) {
                 const char *dlopen_error = dlerror(); // NOLINT(concurrency-mt-unsafe)
-                spdlog::warn("Failed to pre-load libtorchtrt from '{}': {}",
-                             ALPHAZERO_TRT_LIB_PATH,
+                spdlog::warn("Failed to pre-load libtorchtrt from '{}': {}", ALPHAZERO_TRT_LIB_PATH,
                              dlopen_error != nullptr ? dlopen_error : "unknown error");
                 return false;
             }

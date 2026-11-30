@@ -106,7 +106,7 @@ std::string build_native_trt_fixture() {
 
     // Reduce every axis except batch (bit 0): bits 1,2,3 set = 0b1110 = 14.
     auto *reduce = network->addReduce(*input, nvinfer1::ReduceOperation::kSUM,
-                                       /*reduceAxes=*/14U, /*keepDimensions=*/true);
+                                      /*reduceAxes=*/14U, /*keepDimensions=*/true);
     reduce->getOutput(0)->setName("value");
     network->markOutput(*reduce->getOutput(0));
 
@@ -139,7 +139,7 @@ std::string build_native_trt_fixture() {
 // explicitly so both fixtures - which are wired to Connect4Encoder's exact
 // [1,6,7] shape - are used regardless of default-encoder auto-detection.
 std::vector<inference_result> infer_initial_position(const std::string &network_path,
-                                                      torch::Device device) {
+                                                     torch::Device device) {
     NetworkInfererFactory factory(network_path, device, /*wait_for_count=*/1,
                                   /*timeout_ms=*/10, /*transposition_cache_entries=*/0,
                                   std::make_shared<Connect4Encoder>());
@@ -159,10 +159,10 @@ TEST_GROUP(InferenceBackendTests){
     // (running with thread-safe tracking on - see main() below, needed to
     // avoid a real crash from CUDA/TensorRT's internal worker threads racing
     // an unprotected tracking list) reports them as leaks per test regardless.
-    void setup() override {
-        MemoryLeakWarningPlugin::getFirstPlugin()->ignoreAllLeaksInTest();
-    }
-};
+    void setup() override{MemoryLeakWarningPlugin::getFirstPlugin()->ignoreAllLeaksInTest();
+}
+}
+;
 
 TEST(InferenceBackendTests, TorchScriptBackendInfersCorrectly) {
     auto path = build_torchscript_fixture();
