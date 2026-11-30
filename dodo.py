@@ -72,10 +72,11 @@ def get_ruff_cmd(cmd_prefix):
 def get_clang_tidy_cmd(args):
     """Returns the correct clang-tidy command using fd (if available) or falling back to find."""
     excludes = GLOBAL_EXCLUDES
-    
+
     import sys
     import os
     import glob
+
     env_root = os.path.dirname(os.path.dirname(sys.executable))
     omp_paths = glob.glob(f"{env_root}/lib/gcc/*/*/include")
     if omp_paths:
