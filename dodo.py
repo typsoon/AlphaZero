@@ -613,8 +613,15 @@ def task_profile_self_play_cachegrind():
     """Run a profiler on the self_play execution using cachegrind."""
     profiling_bin = BUILD_DIR / "engine" / "profiling" / "run_self_play"
 
-    def run_cachegrind(game, network_path, num_games, thread_count, max_moves,
-                       mcts_num_simulations, mcts_batch_size):
+    def run_cachegrind(
+        game,
+        network_path,
+        num_games,
+        thread_count,
+        max_moves,
+        mcts_num_simulations,
+        mcts_batch_size,
+    ):
         network_path = resolve_network_path(network_path, game)
         # Empty "" is the kineto_out placeholder (skips kineto profiling) so the
         # positional mcts_num_simulations/mcts_batch_size args can still be reached.
@@ -655,8 +662,15 @@ def task_profile_self_play_perf():
     """Run a multithreaded profiler on the self_play execution using Linux perf."""
     profiling_bin = BUILD_DIR / "engine" / "profiling" / "run_self_play"
 
-    def run_perf(game, network_path, num_games, thread_count, max_moves,
-                mcts_num_simulations, mcts_batch_size):
+    def run_perf(
+        game,
+        network_path,
+        num_games,
+        thread_count,
+        max_moves,
+        mcts_num_simulations,
+        mcts_batch_size,
+    ):
         network_path = resolve_network_path(network_path, game)
         # --call-graph dwarf is used instead of -g (frame-pointer) because
         # libtorch's optimized kernels are often built without frame pointers,
@@ -665,7 +679,7 @@ def task_profile_self_play_perf():
         # positional mcts_num_simulations/mcts_batch_size args can still be reached.
         cmd = (
             f"perf record -e {_perf_cycles_event()} --call-graph dwarf "
-            f'-o perf.data {profiling_bin} {game} {network_path} {num_games} {thread_count} '
+            f"-o perf.data {profiling_bin} {game} {network_path} {num_games} {thread_count} "
             f'{max_moves} "" {mcts_num_simulations} {mcts_batch_size}'
         )
         return run_protected(cmd)
@@ -685,8 +699,15 @@ def task_profile_self_play_kineto():
     """Run a profiler on the self_play execution using PyTorch Kineto."""
     profiling_bin = BUILD_DIR / "engine" / "profiling" / "run_self_play"
 
-    def run_kineto(game, network_path, num_games, thread_count, max_moves,
-                  mcts_num_simulations, mcts_batch_size):
+    def run_kineto(
+        game,
+        network_path,
+        num_games,
+        thread_count,
+        max_moves,
+        mcts_num_simulations,
+        mcts_batch_size,
+    ):
         network_path = resolve_network_path(network_path, game)
         out_file = "pytorch_profile.json"
         cmd = (
@@ -710,8 +731,15 @@ def task_profile_self_play_nsys():
     """Run a profiler on the self_play execution using Nsight Systems (nsys)."""
     profiling_bin = BUILD_DIR / "engine" / "profiling" / "run_self_play"
 
-    def run_nsys(game, network_path, num_games, thread_count, max_moves,
-                mcts_num_simulations, mcts_batch_size):
+    def run_nsys(
+        game,
+        network_path,
+        num_games,
+        thread_count,
+        max_moves,
+        mcts_num_simulations,
+        mcts_batch_size,
+    ):
         network_path = resolve_network_path(network_path, game)
         # --cudabacktrace=memory:1000000 captures a CPU backtrace for any CUDA memory
         # API call (memcpy/memset) that takes over 1ms, so slow calls can be traced
@@ -721,7 +749,7 @@ def task_profile_self_play_nsys():
         # positional mcts_num_simulations/mcts_batch_size args can still be reached.
         cmd = (
             "nsys profile --cudabacktrace=memory:1000000 --force-overwrite=true "
-            f'-o nsys_capture {profiling_bin} {game} {network_path} {num_games} {thread_count} '
+            f"-o nsys_capture {profiling_bin} {game} {network_path} {num_games} {thread_count} "
             f'{max_moves} "" {mcts_num_simulations} {mcts_batch_size}'
         )
         return run_protected(cmd)
