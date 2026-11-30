@@ -65,7 +65,9 @@ def convert(
     missing = expected_from_source - set(source_sd)
     unexpected = set(source_sd) - expected_from_source
     if missing:
-        raise ValueError(f"safetensors file is missing expected keys: {sorted(missing)}")
+        raise ValueError(
+            f"safetensors file is missing expected keys: {sorted(missing)}"
+        )
     if unexpected:
         raise ValueError(f"safetensors file has unexpected keys: {sorted(unexpected)}")
 

@@ -28,6 +28,7 @@ def load_dotenv(path=None):
         if key:
             os.environ.setdefault(key, value)
 
+
 SUPPORTED_GAMES = (("connect4", "Connect4"), ("chess", "Chess"))
 
 NETWORK_PARAM = {
