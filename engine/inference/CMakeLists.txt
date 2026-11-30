@@ -105,10 +105,7 @@ print('TRT_RUNTIME_LIBDIR=' + os.path.dirname(tensorrt_libs.__file__))")
   if(_trt_py_found EQUAL 0
      AND _trt_runtime_libdir
      AND _hdr_major STREQUAL "${_trt_runtime_major}")
-    message(
-      STATUS
-        "Native TensorRT engine loading ENABLED: headers+runtime both major v${_hdr_major}"
-    )
+    message(STATUS "Native TensorRT engine loading enabled (v${_hdr_major})")
     # PUBLIC (not PRIVATE): consumers that also want to touch the TensorRT C++
     # API directly - e.g. engine/tests/test_inference_backend.cpp's
     # native-engine test fixture - need this include dir too, not just the
@@ -127,17 +124,13 @@ print('TRT_RUNTIME_LIBDIR=' + os.path.dirname(tensorrt_libs.__file__))")
       APPEND
       PROPERTY INSTALL_RPATH "${_trt_runtime_libdir}")
   else()
-    message(
-      STATUS
-        "Native TensorRT engine loading disabled: header major=${_hdr_major} vs "
-        "runtime major=${_trt_runtime_major} (need pip 'tensorrt' installed with a "
-        "matching major version)")
+    message(STATUS "Native TensorRT disabled: header v${_hdr_major}; "
+                   "runtime v${_trt_runtime_major}. "
+                   "Install matching pip tensorrt.")
   endif()
 else()
   message(
-    STATUS
-      "Native TensorRT engine loading disabled: ALPHAZERO_TENSORRT_INCLUDE_DIR not set"
-  )
+    STATUS "Native TensorRT disabled: ALPHAZERO_TENSORRT_INCLUDE_DIR is unset")
 endif()
 
 target_include_directories(inference PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
