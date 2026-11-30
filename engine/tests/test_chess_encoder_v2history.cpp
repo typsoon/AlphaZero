@@ -55,7 +55,7 @@ TEST(ChessEncoderV2HistoryTests, GameStartHasZeroedHistoryFramesAndCorrectAuxPla
     // full castling rights, clocks near zero.
     int base = 4 * 14 * 64;
     for (int k = 0; k < 64; ++k) {
-        CHECK_EQUAL_TEXT(1.0f, tensor[base + k], "side-to-move plane");           // white to move
+        CHECK_EQUAL_TEXT(1.0f, tensor[base + k], "side-to-move plane"); // white to move
         CHECK_EQUAL_TEXT(1.0f, tensor[base + 64 + k], "own kingside castle");
         CHECK_EQUAL_TEXT(1.0f, tensor[base + 128 + k], "own queenside castle");
         CHECK_EQUAL_TEXT(1.0f, tensor[base + 192 + k], "opp kingside castle");
@@ -162,9 +162,11 @@ TEST(ChessEncoderV2HistoryTests, SweepInvariantsHoldAcrossHistoryLengths) {
         for (int g = 0; g < 30; ++g) {
             Chess game;
             for (int ply = 0; ply < 100; ++ply) {
-                if (game.is_terminal()) break;
+                if (game.is_terminal())
+                    break;
                 auto legal = game.get_legal_actions();
-                if (legal.empty()) break;
+                if (legal.empty())
+                    break;
 
                 encoder.write_canonical_state(game, tensor.data());
                 for (int frame = 0; frame < h; ++frame) {
@@ -191,4 +193,6 @@ TEST(ChessEncoderV2HistoryTests, SweepInvariantsHoldAcrossHistoryLengths) {
     }
 }
 
-int main(int ac, char **av) { return CommandLineTestRunner::RunAllTests(ac, av); }
+int main(int ac, char **av) {
+    return CommandLineTestRunner::RunAllTests(ac, av);
+}

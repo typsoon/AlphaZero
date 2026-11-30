@@ -25,9 +25,11 @@ TEST(StateEncoderTests, ChessEncoderV1SweepInvariants) {
     for (int g = 0; g < 200; ++g) {
         Chess game;
         for (int ply = 0; ply < 240; ++ply) {
-            if (game.is_terminal()) break;
+            if (game.is_terminal())
+                break;
             auto legal = game.get_legal_actions();
-            if (legal.empty()) break;
+            if (legal.empty())
+                break;
 
             encoder.write_canonical_state(game, tensor.data());
             // Side-to-move plane (index 12) is constant 1 or 0 across the board.
@@ -88,4 +90,6 @@ TEST(StateEncoderTests, DefaultEncoderDispatchesOnGameType) {
     CHECK_TRUE(dynamic_cast<Connect4Encoder *>(connect4_encoder.get()) != nullptr);
 }
 
-int main(int ac, char **av) { return CommandLineTestRunner::RunAllTests(ac, av); }
+int main(int ac, char **av) {
+    return CommandLineTestRunner::RunAllTests(ac, av);
+}
