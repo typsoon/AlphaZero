@@ -163,7 +163,7 @@ def check_mate_in_2(board, expected_ucis):
         return False, f"{uci} is not legal"
     attacker = board.turn
     if forced_mate(board, 1, attacker):
-        return False, f"position is already mate_in_1, not mate_in_2"
+        return False, "position is already mate_in_1, not mate_in_2"
     b = board.copy()
     b.push(mv)
     if b.is_checkmate():
