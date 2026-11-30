@@ -467,13 +467,17 @@ def _build_chess_v2_action_maps(
 
                 white_dr = flipped_dr if white_flips else dr
                 white_row = (7 - r1) if white_flips else r1
-                plane = _chess_v2_plane(white_dr, dc, promo, knight_moves, underpromo_group)
+                plane = _chess_v2_plane(
+                    white_dr, dc, promo, knight_moves, underpromo_group
+                )
                 if plane is not None:
                     map_white[action_id] = plane * 64 + white_row * 8 + c1
 
                 black_dr = dr if white_flips else flipped_dr
                 black_row = r1 if white_flips else (7 - r1)
-                plane = _chess_v2_plane(black_dr, dc, promo, knight_moves, underpromo_group)
+                plane = _chess_v2_plane(
+                    black_dr, dc, promo, knight_moves, underpromo_group
+                )
                 if plane is not None:
                     map_black[action_id] = plane * 64 + black_row * 8 + c1
     return map_white, map_black
