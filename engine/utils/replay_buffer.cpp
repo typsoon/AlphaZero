@@ -127,11 +127,10 @@ void ReplayBuffer::load(const std::string &path) {
     if (archive.size() >= 6) {
         auto loaded_action_size = archive[5].accessor<int64_t, 1>()[0];
         if (loaded_action_size != action_size) {
-            throw std::runtime_error(
-                "ReplayBuffer::load: action_size mismatch (archive " +
-                std::to_string(loaded_action_size) + " vs buffer " +
-                std::to_string(action_size) + ") in '" + path +
-                "'; the saved policy targets index a different action space");
+            throw std::runtime_error("ReplayBuffer::load: action_size mismatch (archive " +
+                                     std::to_string(loaded_action_size) + " vs buffer " +
+                                     std::to_string(action_size) + ") in '" + path +
+                                     "'; the saved policy targets index a different action space");
         }
     }
 
