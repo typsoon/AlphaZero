@@ -92,7 +92,8 @@ class DynamicBatcher {
             if (!pinned_buffer.defined() || pinned_buffer.size(0) < games_count) {
                 auto alloc_shape = single_shape;
                 alloc_shape.insert(alloc_shape.begin(), std::max(games_count, wait_for_count * 2));
-                auto options = torch::TensorOptions().dtype(torch::kFloat32).pinned_memory(true);
+                auto options =
+                    torch::TensorOptions().dtype(torch::kFloat32).pinned_memory(device.is_cuda());
                 pinned_buffer = torch::empty(alloc_shape, options);
             }
 
