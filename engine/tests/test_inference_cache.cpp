@@ -38,7 +38,6 @@ TEST(InferenceCacheTests, InsertThenLookupRoundTrips) {
     auto res = make_result(7);
     cache.insert(42, res);
 
-    inference_result out;
     auto out = cache.lookup(42);
     CHECK_TRUE(out != nullptr);
     check_result_equal(*res, *out);
