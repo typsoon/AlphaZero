@@ -140,7 +140,8 @@ class DynamicBatcher {
                 // side.
                 if (!pinned_value_buffer.defined() || pinned_value_buffer.size(0) < batch_size) {
                     auto value_shape = value_gpu.sizes().vec();
-                    value_shape[0] = std::max<int64_t>(batch_size, wait_for_count * 2);
+                    value_shape[0] = std::max<int64_t>(
+                        batch_size, static_cast<int64_t>(wait_for_count) * 2);
                     pinned_value_buffer = torch::empty(
                         value_shape,
                         torch::TensorOptions().dtype(value_gpu.dtype()).pinned_memory(true));
@@ -150,10 +151,14 @@ class DynamicBatcher {
                         pinned_index_buffer.size(0) < batch_size ||
                         pinned_index_buffer.size(1) < max_actions) {
                         pinned_index_buffer = torch::zeros(
-                            {std::max<int64_t>(batch_size, wait_for_count * 2), max_actions},
+                            {std::max<int64_t>(batch_size,
+                                               static_cast<int64_t>(wait_for_count) * 2),
+                             max_actions},
                             torch::TensorOptions().dtype(torch::kInt64).pinned_memory(true));
                         pinned_gathered_buffer = torch::empty(
-                            {std::max<int64_t>(batch_size, wait_for_count * 2), max_actions},
+                            {std::max<int64_t>(batch_size,
+                                               static_cast<int64_t>(wait_for_count) * 2),
+                             max_actions},
                             torch::TensorOptions().dtype(policy_gpu.dtype()).pinned_memory(true));
                     }
                     // Use the buffers' actual (already-allocated) width, not this
