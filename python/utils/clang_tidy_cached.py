@@ -57,9 +57,16 @@ def main():
     print(f"Linting {len(to_lint)} out of {len(cpp_files)} files...")
 
     # 4. Find omp include path
-    env_root = os.path.dirname(os.path.dirname(sys.executable))
-    omp_paths = glob.glob(f"{env_root}/lib/gcc/*/*/include")
-    extra_arg = f"--extra-arg=-isystem{omp_paths[0]}" if omp_paths else ""
+    omp_include = subprocess.run(
+        ["gcc", "-print-file-name=include"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.strip()
+    if not (Path(omp_include) / "omp.h").is_file():
+        omp_paths = glob.glob("/usr/lib/gcc/*/*/include")
+        omp_include = omp_paths[0] if omp_paths else ""
+    extra_arg = f"--extra-arg=-isystem{omp_include}" if omp_include else ""
 
     # 5. Run clang-tidy in parallel
     failed = False
