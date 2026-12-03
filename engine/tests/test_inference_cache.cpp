@@ -5,17 +5,19 @@
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <thread>
 #include <vector>
 
 namespace {
 
-inference_result make_result(int seed) {
-    inference_result r;
-    r.legal_actions = {seed, seed + 1, seed + 2};
-    r.legal_action_logits = {static_cast<float>(seed), static_cast<float>(seed) * 0.5f, -1.0f};
-    r.value = static_cast<float>(seed) / 100.0f;
-    return r;
+std::shared_ptr<const inference_result> make_result(int seed) {
+    auto result = std::make_shared<inference_result>();
+    result->legal_actions = {seed, seed + 1, seed + 2};
+    result->legal_action_logits = {static_cast<float>(seed), static_cast<float>(seed) * 0.5f,
+                                   -1.0f};
+    result->value = static_cast<float>(seed) / 100.0f;
+    return result;
 }
 
 void check_result_equal(const inference_result &expected, const inference_result &actual) {
@@ -37,15 +39,15 @@ TEST(InferenceCacheTests, InsertThenLookupRoundTrips) {
     cache.insert(42, res);
 
     inference_result out;
-    CHECK_TRUE(cache.lookup(42, out));
-    check_result_equal(res, out);
+    auto out = cache.lookup(42);
+    CHECK_TRUE(out != nullptr);
+    check_result_equal(*res, *out);
     CHECK_EQUAL(1, static_cast<int>(cache.hits()));
 }
 
 TEST(InferenceCacheTests, MissingKeyIsAMiss) {
     InferenceCache cache(/*max_entries=*/1024);
-    inference_result out;
-    CHECK_FALSE(cache.lookup(42, out));
+    CHECK_TRUE(cache.lookup(42) == nullptr);
     CHECK_EQUAL(1, static_cast<int>(cache.misses()));
     CHECK_EQUAL(0, static_cast<int>(cache.hits()));
 }
@@ -64,10 +66,10 @@ TEST(InferenceCacheTests, CollidingKeyEvictsPreviousEntry) {
     cache.insert(1, make_result(1));
     cache.insert(2, make_result(2));
 
-    inference_result out;
-    CHECK_FALSE(cache.lookup(1, out)); // evicted by key 2
-    CHECK_TRUE(cache.lookup(2, out));
-    check_result_equal(make_result(2), out);
+    CHECK_TRUE(cache.lookup(1) == nullptr); // evicted by key 2
+    auto out = cache.lookup(2);
+    CHECK_TRUE(out != nullptr);
+    check_result_equal(*make_result(2), *out);
 }
 
 TEST(InferenceCacheTests, HashStateDiffersOnAnySingleValueChange) {
@@ -155,10 +157,10 @@ TEST(InferenceCacheTests, ConcurrentReadersAndWritersStayConsistent) {
                 if ((i + t) % 3 == 0) {
                     cache.insert(key, make_result(static_cast<int>(small)));
                 } else {
-                    inference_result out;
-                    if (cache.lookup(key, out)) {
-                        if (out.legal_actions.size() != 3 ||
-                            out.legal_actions[0] != static_cast<int>(small)) {
+                    auto out = cache.lookup(key);
+                    if (out) {
+                        if (out->legal_actions.size() != 3 ||
+                            out->legal_actions[0] != static_cast<int>(small)) {
                             corruption = true;
                         }
                     }
