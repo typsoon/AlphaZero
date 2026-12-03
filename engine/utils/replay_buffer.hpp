@@ -32,6 +32,19 @@ class ReplayBuffer {
     mutable std::shared_mutex rw_mutex;
     mutable std::mt19937 rng;
 
+    // Dense, contiguous [capacity, ...state_shape] / [capacity] mirrors of every
+    // transition's state and reward, kept alongside `buffer` so sample() can pull
+    // a whole minibatch out via a single torch::index_select_out() call instead of
+    // one .copy_()/accessor write per sampled row - see sample()'s comment for
+    // why that matters. Lazily shaped on the first add() call, once a state
+    // tensor's shape is known. Unlike dense_policy_cache, this duplicates nothing:
+    // every transition's state already has to be stored somewhere regardless, and
+    // add() re-points buffer[ptr].state at a view into states_buffer instead of
+    // keeping the caller's original tensor around, so there's exactly one copy of
+    // each state in memory, not two.
+    torch::Tensor states_buffer;
+    torch::Tensor rewards_buffer;
+
     // Bounds dense_policy_cache below regardless of capacity - see that
     // member for why an unbounded (capacity-sized) cache is dangerous.
     size_t max_cache_entries;
@@ -80,6 +93,24 @@ class ReplayBuffer {
     void add(const std::vector<Transition> &transitions);
 
     size_t get_size() const;
+
+    // Persist the buffer's live transitions to `path` as a torch archive so a
+    // later run can reload them instead of refilling from empty self-play (the
+    // ~15-20 min ramp seen on every restart). Only the `size` valid entries are
+    // written; ring-buffer order is irrelevant since sampling is uniform. The
+    // sparse policy targets are packed CSR-style (one concatenated index/value
+    // tensor plus a per-transition length tensor) to avoid a variable-length
+    // list. The COMPATIBILITY GUARD (encoder tag / action_size / state shape)
+    // lives in the Python caller: this method blindly serializes whatever is in
+    // the buffer, and load() blindly trusts the file, so callers MUST validate
+    // metadata before load()-ing (see python/__main__.py). action_size and the
+    // state shape are recorded here too, so a defensive check is possible.
+    void save(const std::string &path) const;
+
+    // Reconstruct transitions from a save() archive and add() them. Appends to
+    // whatever is already buffered (normally called once on a fresh buffer).
+    // No shape/action validation - the caller owns that (see save()).
+    void load(const std::string &path);
 
     // RAII handle onto one span of repeated sampling. Reusing one handle
     // across many sample() calls is fine memory-wise regardless of how many
