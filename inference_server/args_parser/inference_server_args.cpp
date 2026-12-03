@@ -1,43 +1,25 @@
 #include "inference_server_args.hpp"
 
 #include <filesystem>
-#include <iomanip>
 #include <iostream>
 #include <random>
-#include <sstream>
 #include <string>
 
 namespace {
 
-std::string generate_uuid() {
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_int_distribution<> dis(0, 15);
-    std::uniform_int_distribution<> dis2(8, 11);
+std::string generate_random_suffix() {
+    std::random_device random_device;
+    std::uniform_int_distribution<unsigned int> byte_distribution(0, 0xFF);
+    constexpr char hex_digits[] = "0123456789abcdef";
 
-    std::stringstream ss;
-    ss << std::hex;
-    for (int i = 0; i < 8; i++) {
-        ss << dis(gen);
+    std::string suffix;
+    suffix.reserve(16);
+    for (int i = 0; i < 8; ++i) {
+        const auto byte = byte_distribution(random_device);
+        suffix.push_back(hex_digits[byte >> 4]);
+        suffix.push_back(hex_digits[byte & 0x0F]);
     }
-    ss << "-";
-    for (int i = 0; i < 4; i++) {
-        ss << dis(gen);
-    }
-    ss << "-4";
-    for (int i = 0; i < 3; i++) {
-        ss << dis(gen);
-    }
-    ss << "-";
-    ss << dis2(gen);
-    for (int i = 0; i < 3; i++) {
-        ss << dis(gen);
-    }
-    ss << "-";
-    for (int i = 0; i < 12; i++) {
-        ss << dis(gen);
-    }
-    return ss.str();
+    return suffix;
 }
 
 bool read_option_value(int &index, int argc, char *argv[], const std::string &arg,
@@ -136,8 +118,8 @@ bool parse_inference_server_args(int argc, char *argv[], InferenceServerArgs &ar
     if (args.socket.empty()) {
         std::filesystem::path net_path(args.network_path);
         std::string network_name = net_path.stem().string();
-        args.socket =
-            "/tmp/alphazero-inference-AZ123/" + network_name + "/" + generate_uuid() + ".sock";
+        args.socket = "/tmp/alphazero-inference-AZ123/" + network_name + "/" +
+                      generate_random_suffix() + ".sock";
     }
 
     return true;
