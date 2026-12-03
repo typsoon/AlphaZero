@@ -98,9 +98,9 @@ TEST(InferenceCacheTests, HashStateDiffersOnAnySingleValueChange) {
 // always change the full hash, and must change the LOW 32 bits in the vast
 // majority of pairs (the broken mixer changed them in exactly zero).
 TEST(InferenceCacheTests, HashStateAvalanchesOddIndexedCellChanges) {
-    constexpr size_t kStateSize = 19 * 8 * 8;
+    constexpr size_t kStateSize = static_cast<size_t>(19) * 8 * 8;
     std::vector<float> base(kStateSize, 0.0f);
-    for (size_t i = 12 * 64; i < kStateSize; ++i)
+    for (size_t i = static_cast<size_t>(12) * 64; i < kStateSize; ++i)
         base[i] = 1.0f; // constant planes, as in a real canonical state
 
     int total = 0;

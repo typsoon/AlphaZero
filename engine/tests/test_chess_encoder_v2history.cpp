@@ -2,6 +2,7 @@
 #include "game/chess.hpp"
 #include "game/chess_encoder_v2history.hpp"
 #include <array>
+#include <cstddef>
 #include <random>
 #include <stdexcept>
 
@@ -114,14 +115,14 @@ TEST(ChessEncoderV2HistoryTests, RepetitionFlagsSetOnActualRepeat) {
     encoder.write_canonical_state(game, tensor.data());
     // Current position (frame 0) has occurred once before -> reps-before=1 ->
     // plane 12 set, plane 13 not.
-    CHECK_EQUAL(1.0f, tensor[12 * 64]);
-    CHECK_EQUAL(0.0f, tensor[13 * 64]);
+    CHECK_EQUAL(1.0f, tensor[static_cast<std::size_t>(12) * 64]);
+    CHECK_EQUAL(0.0f, tensor[static_cast<std::size_t>(13) * 64]);
 
     knight_shuffle(); // position recurs again (3rd occurrence)
     encoder.write_canonical_state(game, tensor.data());
     // reps-before clamped to 2 -> both plane 12 and 13 set.
-    CHECK_EQUAL(1.0f, tensor[12 * 64]);
-    CHECK_EQUAL(1.0f, tensor[13 * 64]);
+    CHECK_EQUAL(1.0f, tensor[static_cast<std::size_t>(12) * 64]);
+    CHECK_EQUAL(1.0f, tensor[static_cast<std::size_t>(13) * 64]);
 }
 
 TEST(ChessEncoderV2HistoryTests, ResetAndSetCustomStateClearHistory) {
