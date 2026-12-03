@@ -32,18 +32,20 @@ def run_benchmark(benchmark_binary, network_path):
 
     batches = []
     latencies = []
+    mem_latencies = []
     evals_per_sec = []
 
-    # Parse output, e.g.: Batch 32: 1.4834 ms latency, 21572.1 evals/sec
+    # Parse output, e.g.: Batch 32: 1.4834 ms latency, 0.123 ms memory transfer, 21572.1 evals/sec
     pattern = re.compile(
-        r"Batch\s+(\d+):\s+([\d.]+)\s+ms latency,\s+([\d.]+)\s+evals/sec"
+        r"Batch\s+(\d+):\s+([\d.]+)\s+ms latency,\s+([\d.]+)\s+ms memory transfer,\s+([\d.]+)\s+evals/sec"
     )
     for line in result.stdout.splitlines():
         match = pattern.search(line)
         if match:
             batches.append(int(match.group(1)))
             latencies.append(float(match.group(2)))
-            evals_per_sec.append(float(match.group(3)))
+            mem_latencies.append(float(match.group(3)))
+            evals_per_sec.append(float(match.group(4)))
 
     if not batches:
         print("Could not parse benchmark output for plotting.")
@@ -77,10 +79,20 @@ def run_benchmark(benchmark_binary, network_path):
         color=color,
         linewidth=2,
         linestyle="--",
-        label="Latency (ms)",
+        label="Inference Latency (ms)",
+    )
+    ax2.plot(
+        batches,
+        mem_latencies,
+        marker="^",
+        color="tab:orange",
+        linewidth=2,
+        linestyle=":",
+        label="Mem Transfer (ms)",
     )
     ax2.tick_params(axis="y", labelcolor=color)
     ax2.set_yscale("log")
+    ax2.legend(loc="upper left")
 
     fig.tight_layout()
     plt.title("Inference Performance by Batch Size (CUDA)")
