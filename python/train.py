@@ -31,7 +31,9 @@ class AlphaZeroTrainer:
         minibatch_size=4096,
         scheduler: Optional[torch.optim.lr_scheduler.LRScheduler] = None,
     ):
-        self.model = torch.compile(model.to(memory_format=torch.channels_last), mode="reduce-overhead")
+        self.model = torch.compile(
+            model.to(memory_format=torch.channels_last), mode="reduce-overhead"
+        )
         self.replay_buffer = replay_buffer
         self.optimizer = optimizer
         self.minibatch_size = minibatch_size
@@ -141,7 +143,11 @@ class AlphaZeroTrainer:
                         )
                         return global_step
 
-                    states = states.to(self.device, memory_format=torch.channels_last, non_blocking=True)
+                    states = states.to(
+                        self.device,
+                        memory_format=torch.channels_last,
+                        non_blocking=True,
+                    )
                     target_policies = target_policies.to(self.device, non_blocking=True)
                     target_values = target_values.to(self.device, non_blocking=True)
 

@@ -168,7 +168,9 @@ class AlphaZeroNetwork(nn.Module):
             # produces the tighter/faster TRT engine, so keep it.
             scripted_model = torch.jit.script(self)
             # Dedicate total VRAM minus a 5GB safety buffer for PyTorch/OS (min 1GB)
-            dyn_workspace = max(1 << 30, torch.cuda.get_device_properties(0).total_memory - (5 << 30))
+            dyn_workspace = max(
+                1 << 30, torch.cuda.get_device_properties(0).total_memory - (5 << 30)
+            )
             trt_model = torch_tensorrt.compile(
                 scripted_model,
                 inputs=inputs,
@@ -470,7 +472,9 @@ class ChessAzV2Network(nn.Module):
 
             scripted_model = torch.jit.script(self)
             # Dedicate total VRAM minus a 5GB safety buffer for PyTorch/OS (min 1GB)
-            dyn_workspace = max(1 << 30, torch.cuda.get_device_properties(0).total_memory - (5 << 30))
+            dyn_workspace = max(
+                1 << 30, torch.cuda.get_device_properties(0).total_memory - (5 << 30)
+            )
             trt_model = torch_tensorrt.compile(
                 scripted_model,
                 inputs=inputs,
