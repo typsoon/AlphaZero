@@ -131,7 +131,10 @@ export default async function gameRoutes(server: FastifyInstance) {
                 withFileTypes: true,
               });
               for (const f of subFiles) {
-                if (f.isDirectory() && (await hasLiveSocket(path.join(gameDir, f.name)))) {
+                if (
+                  f.isDirectory() &&
+                  (await hasLiveSocket(path.join(gameDir, f.name)))
+                ) {
                   agents.add(f.name);
                 }
               }
