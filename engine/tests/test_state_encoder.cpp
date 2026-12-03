@@ -20,7 +20,7 @@ TEST_GROUP(StateEncoderTests){void setup(){} void teardown(){}};
 // invariants directly, standing in as the ongoing regression guard.
 TEST(StateEncoderTests, ChessEncoderV1SweepInvariants) {
     ChessEncoderV1 encoder;
-    std::mt19937 rng(12345);
+    std::mt19937 rng(12345); // NOLINT
     std::array<float, static_cast<std::size_t>(19) * 64> tensor{};
     long positions = 0;
     for (int g = 0; g < 200; ++g) {
@@ -36,7 +36,7 @@ TEST(StateEncoderTests, ChessEncoderV1SweepInvariants) {
             // Side-to-move plane (index 12) is constant 1 or 0 across the board.
             float stm = tensor[static_cast<std::size_t>(12) * 64];
             for (int k = 0; k < 64; ++k)
-                CHECK_EQUAL(stm, tensor[12 * 64 + k]);
+                CHECK_EQUAL(stm, tensor[static_cast<std::size_t>(12) * 64 + k]);
             CHECK_TRUE(stm == 0.0f || stm == 1.0f);
             // Piece planes (0-11) and castling/EP planes (14-18) are one-hot
             // per square: every value is exactly 0 or 1.
