@@ -1,3 +1,4 @@
+import os
 import shutil
 import sys
 from python.utils import (
@@ -5,11 +6,23 @@ from python.utils import (
     BUILD_DIR,
     SUPPORTED_GAMES,
     NETWORK_PARAM,
+    load_dotenv,
     resolve_network_path,
     run_protected,
 )
 from doit_systemd import *  # noqa: F403
 from dodo_profile import *  # noqa: F403
+
+load_dotenv()
+
+# Machine-local paths, overridable via .env (see .env.example) or real env
+# vars - defaults below match the original z1201659 training machine's setup,
+# so behavior is unchanged there unless it also opts into a .env file.
+CUDA_COMPILER = os.environ.get("ALPHAZERO_CUDA_COMPILER", "/usr/local/cuda/bin/nvcc")
+TENSORRT_INCLUDE_DIR = os.environ.get(
+    "ALPHAZERO_TENSORRT_INCLUDE_DIR",
+    "/mnt/storage/users/z1201659/tensorrt_sdk/TensorRT-11.1.0.106/include",
+)
 
 DOIT_CONFIG = {
     "verbosity": 2,
@@ -296,16 +309,16 @@ def task_build():
             f"cmake -S {PROJ_ROOT} -B {BUILD_DIR} "
             f"-DCMAKE_BUILD_TYPE={build_type} "
             f"-DCMAKE_PREFIX_PATH=$({sys.executable} -c 'import torch; print(torch.utils.cmake_prefix_path)') "
-            f"-DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc "
+            f"-DCMAKE_CUDA_COMPILER={CUDA_COMPILER} "
             # Machine-local TensorRT SDK download (NvInfer.h - pip's tensorrt
             # package ships no C++ headers). Safe to pass unconditionally: the
             # CMake logic only enables native TRT-engine loading when this
             # header set's major version matches the active venv's pip
             # tensorrt runtime major version, so it silently no-ops when
             # building against a venv on a different TensorRT major (e.g.
-            # .12_ml_venv's TRT 10.9 vs this SDK's TRT 11).
-            "-DALPHAZERO_TENSORRT_INCLUDE_DIR="
-            "/mnt/storage/users/z1201659/tensorrt_sdk/TensorRT-11.1.0.106/include "
+            # .12_ml_venv's TRT 10.9 vs this SDK's TRT 11). Both paths are
+            # overridable per-machine via .env - see .env.example.
+            f"-DALPHAZERO_TENSORRT_INCLUDE_DIR={TENSORRT_INCLUDE_DIR} "
             f"-DPython3_EXECUTABLE={sys.executable} "
             f"-DPYTHON_EXECUTABLE={sys.executable} "
             "-DBUILD_TESTS=ON "
@@ -678,7 +691,15 @@ def task_benchmark_batch_size():
 
 def task_run_inference_server():
     """Run the inference server directly from the terminal."""
+    from dodo_profile import _merge_params_file
+
     inference_bin = BUILD_DIR / "inference_server" / "inference_server"
+    # mcts_simulations is training_params/*.json's name for search depth;
+    # everything else this task cares about (mcts_batch_size,
+    # chess_encoder_history, use_gumbel_search, max_num_considered_actions,
+    # full_search_probability, fast_mcts_simulations) already matches its
+    # JSON key 1:1, so only this one entry needs remapping.
+    _INFERENCE_JSON_FIELD_MAP = {"mcts_simulations": "mcts_search_depth"}
 
     def run_server(
         network_path,
@@ -688,7 +709,27 @@ def task_run_inference_server():
         mcts_search_depth,
         mcts_batch_size,
         chess_encoder_history,
+        use_gumbel_search,
+        max_num_considered_actions,
+        full_search_probability,
+        fast_mcts_simulations,
+        dirichlet_epsilon,
+        params_file,
     ):
+        p = _merge_params_file(params_file, locals(), _INFERENCE_JSON_FIELD_MAP)
+        network_path = p["network_path"]
+        game = p["game"]
+        device = p["device"]
+        socket = p["socket"]
+        mcts_search_depth = p["mcts_search_depth"]
+        mcts_batch_size = p["mcts_batch_size"]
+        chess_encoder_history = p["chess_encoder_history"]
+        use_gumbel_search = p["use_gumbel_search"]
+        max_num_considered_actions = p["max_num_considered_actions"]
+        full_search_probability = p["full_search_probability"]
+        fast_mcts_simulations = p["fast_mcts_simulations"]
+        dirichlet_epsilon = p["dirichlet_epsilon"]
+
         network_path = resolve_network_path(network_path, game)
         cmd = (
             f"{inference_bin} --network-path {network_path} --game {game}"
@@ -700,6 +741,20 @@ def task_run_inference_server():
         # chess-only; only pass when a history encoder is requested.
         if game == "chess" and chess_encoder_history:
             cmd += f" --chess-encoder-history {chess_encoder_history}"
+        # The remaining flags mirror training_params/*.json's self-play search
+        # config (mcts_simulations/mcts_batch_size above already do) - only
+        # passed when they'd change the binary's own defaults, so the command
+        # line stays uncluttered for the common case.
+        if use_gumbel_search:
+            cmd += " --use-gumbel-search"
+        if max_num_considered_actions != 16:
+            cmd += f" --max-num-considered-actions {max_num_considered_actions}"
+        if full_search_probability != 1.0:
+            cmd += f" --full-search-probability {full_search_probability}"
+        if fast_mcts_simulations:
+            cmd += f" --fast-mcts-simulations {fast_mcts_simulations}"
+        if dirichlet_epsilon != 0.25:
+            cmd += f" --dirichlet-epsilon {dirichlet_epsilon}"
         return run_protected(cmd)
 
     return {
@@ -749,6 +804,62 @@ def task_run_inference_server():
                 "default": 0,
                 "help": "Chess only: 0 = 19-plane v1; 1/4/8 = history encoder",
             },
+            {
+                "name": "use_gumbel_search",
+                "long": "use-gumbel-search",
+                "type": bool,
+                "default": False,
+                "help": "Use Gumbel-Top-k root sampling instead of plain-PUCT "
+                "search (matches training_params/*.json's use_gumbel_search)",
+            },
+            {
+                "name": "max_num_considered_actions",
+                "long": "max-num-considered-actions",
+                "type": int,
+                "default": 16,
+                "help": "Gumbel-Top-k candidate set size, only used with "
+                "--use-gumbel-search",
+            },
+            {
+                "name": "full_search_probability",
+                "long": "full-search-probability",
+                "type": float,
+                "default": 1.0,
+                "help": "Fraction of requests using the full mcts-search-depth; "
+                "the rest use --fast-mcts-simulations (default 1.0 = always full, "
+                "the sensible choice for serving; self-play uses lower values to "
+                "make training games cheaper)",
+            },
+            {
+                "name": "fast_mcts_simulations",
+                "long": "fast-mcts-simulations",
+                "type": int,
+                "default": 0,
+                "help": 'Simulation count for the "fast" branch above, only '
+                "used when --full-search-probability < 1.0",
+            },
+            {
+                "name": "dirichlet_epsilon",
+                "long": "dirichlet-epsilon",
+                "type": float,
+                "default": 0.25,
+                "help": "Weight of Dirichlet root noise in plain-PUCT search() "
+                "(default 0.25, matches MCTS's own default); 0.0 disables root "
+                "noise entirely - the setting an arena or a real best-move "
+                "server wants. Ignored by --use-gumbel-search.",
+            },
+            {
+                "name": "params_file",
+                "long": "params_file",
+                "type": str,
+                "default": "",
+                "help": "JSON file with any of: mcts_simulations (-> "
+                "mcts_search_depth), mcts_batch_size, chess_encoder_history, "
+                "use_gumbel_search, max_num_considered_actions, "
+                "full_search_probability, fast_mcts_simulations, "
+                "dirichlet_epsilon. A full training_params/*.json works "
+                "directly (other keys ignored); CLI flags win over file values.",
+            },
         ],
         "task_dep": ["build"],
     }
@@ -766,12 +877,16 @@ def task_clear_db():
 def task_generate_tensorrt_models():
     """Iterate through available checkpoints and generate TensorRT scripted models."""
 
-    def run_generate(max_first_dim):
+    def run_generate(max_first_dim, backend, checkpoint_dir):
         cmd = f"{sys.executable} -m python.tools.generate_tensorrt_models"
         # Only forward an explicit override - leaving it unset lets
         # AlphaZeroNetwork.tensorrt_and_save_network use its own default.
         if max_first_dim is not None:
             cmd += f" --max_first_dim {max_first_dim}"
+        if backend is not None:
+            cmd += f" --backend {backend}"
+        if checkpoint_dir is not None:
+            cmd += f" --checkpoint_dir {checkpoint_dir}"
         return run_protected(cmd)
 
     return {
@@ -784,7 +899,23 @@ def task_generate_tensorrt_models():
                 "default": None,
                 "help": "Max first dim of input (max TensorRT batch size). Defaults to "
                 "AlphaZeroNetwork.tensorrt_and_save_network's own default if not set.",
-            }
+            },
+            {
+                "name": "backend",
+                "long": "backend",
+                "type": str,
+                "default": None,
+                "help": "Compilation backend ('torch_tensorrt' or 'onnx'). Defaults to "
+                "AlphaZeroNetwork.tensorrt_and_save_network's own default if not set.",
+            },
+            {
+                "name": "checkpoint_dir",
+                "long": "checkpoint_dir",
+                "type": str,
+                "default": None,
+                "help": "Root directory containing per-game checkpoint subdirectories. "
+                "Defaults to 'checkpoints'.",
+            },
         ],
         "verbosity": 2,
     }
