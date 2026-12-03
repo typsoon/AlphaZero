@@ -93,7 +93,8 @@ void ChessEncoderV2History::write_canonical_state(const GameState &state, float 
     std::fill(out_buffer + base + 320, out_buffer + base + 384, halfmove_frac);
     // move_count is this engine's ply counter (0 at game start, incremented once
     // per move_piece() call), matching the reference's `ply` exactly.
-    float fullmove_frac = std::min(1.0f, (static_cast<float>(game.move_count) / 2.0f + 1.0f) / 200.0f);
+    float fullmove_frac =
+        std::min(1.0f, (static_cast<float>(game.move_count) / 2.0f + 1.0f) / 200.0f);
     std::fill(out_buffer + base + 384, out_buffer + base + 448, fullmove_frac);
 }
 
