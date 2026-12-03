@@ -287,6 +287,7 @@ def task_build():
                     run_cmake = False
 
         import sys
+
         cmake_cmd = (
             f"cmake -S {PROJ_ROOT} -B {BUILD_DIR} "
             f"-DCMAKE_BUILD_TYPE={build_type} "
