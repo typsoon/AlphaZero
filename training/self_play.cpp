@@ -286,12 +286,13 @@ void self_play(std::shared_ptr<Game> initial_game, std::string network_path,
                                   value_inferer_factory ? &*value_inferer_factory : nullptr);
 
     // Calculate necessary arena size for the MCTS memory pool
-    size_t arena_size_bytes = calculate_arena_size(initial_game->getActionSize(), mcts_num_simulations);
+    size_t arena_size_bytes =
+        calculate_arena_size(initial_game->getActionSize(), mcts_num_simulations);
 
     // Pass the PUCT/arena defaults through explicitly so fpu_reduction (the last
     // argument) reaches the factory; 0.0 reproduces the original assume-draw FPU.
-    MCTSFactory mcts_factory(dual_factory, 1.25f, 19652.0f, 0.25f, 0.3f,
-                             arena_size_bytes, fpu_reduction);
+    MCTSFactory mcts_factory(dual_factory, 1.25f, 19652.0f, 0.25f, 0.3f, arena_size_bytes,
+                             fpu_reduction);
 
     std::atomic<int> games_finished{0};
     std::atomic<int> games_resigned{0};
