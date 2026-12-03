@@ -118,10 +118,8 @@ endif()
 # with the main build's flags. Compiles the encoder, Chess history hook, and the
 # DynamicBatcher pipeline directly so ASan instruments every write into the
 # encoder's output buffers.
-option(
-  ALPHAZERO_BUILD_ASAN_STRESS_TEST
-  "Build the ASan ChessEncoderV2History self-play stress test"
-  OFF)
+option(ALPHAZERO_BUILD_ASAN_STRESS_TEST
+       "Build the ASan ChessEncoderV2History self-play stress test" OFF)
 if(ALPHAZERO_BUILD_ASAN_STRESS_TEST)
   add_executable(
     test_selfplay_stress_asan
