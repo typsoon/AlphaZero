@@ -46,7 +46,11 @@ const lastAction = ref<{
   to: { row: number; col: number };
 } | null>(null);
 
-type ChessHistoryEntry = { board: string[][]; fen: string; last_action?: number };
+type ChessHistoryEntry = {
+  board: string[][];
+  fen: string;
+  last_action?: number;
+};
 const history = ref<ChessHistoryEntry[]>([]);
 const historyIndex = ref<number>(0);
 const rewindMode = ref<boolean>(false);
