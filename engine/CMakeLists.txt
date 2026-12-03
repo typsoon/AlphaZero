@@ -120,7 +120,7 @@ endif()
 # encoder's output buffers.
 option(
   ALPHAZERO_BUILD_ASAN_STRESS_TEST
-  "Build the standalone AddressSanitizer ChessEncoderV2History self-play stress test"
+  "Build the ASan ChessEncoderV2History self-play stress test"
   OFF)
 if(ALPHAZERO_BUILD_ASAN_STRESS_TEST)
   add_executable(
