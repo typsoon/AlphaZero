@@ -1,9 +1,10 @@
 #include <chrono>
 #include <cmath>
-#include <iostream>
+#include <exception>
 #include <limits>
 #include <numeric>
 #include <random>
+#include <spdlog/spdlog.h>
 #include <torch/torch.h>
 #include <vector>
 
@@ -99,7 +100,7 @@ std::vector<float> get_policy_from_logits_cpp(torch::Tensor policy_logits,
     return policy_vec;
 }
 
-int main() {
+int main() try {
     int num_iterations = 100000;
 
     auto options = torch::TensorOptions().dtype(torch::kFloat32);
@@ -152,25 +153,26 @@ int main() {
     double ms_cpp_yes =
         std::chrono::duration_cast<std::chrono::microseconds>(end - start).count() / 1000.0;
 
-    std::cout << "Iterations: " << num_iterations << "\n";
-    std::cout << "----------------------------------------\n";
-    std::cout << "No Dirichlet Noise:\n";
-    std::cout << "ATen: " << ms_aten_no << " ms (" << (ms_aten_no * 1000 / num_iterations)
-              << " us/call)\n";
-    std::cout << "C++ : " << ms_cpp_no << " ms (" << (ms_cpp_no * 1000 / num_iterations)
-              << " us/call)\n";
-    std::cout << "Speedup: " << ms_aten_no / ms_cpp_no << "x\n";
-    std::cout << "----------------------------------------\n";
-    std::cout << "With Dirichlet Noise:\n";
-    std::cout << "ATen: " << ms_aten_yes << " ms (" << (ms_aten_yes * 1000 / num_iterations)
-              << " us/call)\n";
-    std::cout << "C++ : " << ms_cpp_yes << " ms (" << (ms_cpp_yes * 1000 / num_iterations)
-              << " us/call)\n";
-    std::cout << "Speedup: " << ms_aten_yes / ms_cpp_yes << "x\n";
+    spdlog::info("Iterations: {}", num_iterations);
+    spdlog::info("No Dirichlet Noise:");
+    spdlog::info("ATen: {} ms ({} us/call)", ms_aten_no,
+                 (ms_aten_no * 1000 / num_iterations));
+    spdlog::info("C++ : {} ms ({} us/call)", ms_cpp_no,
+                 (ms_cpp_no * 1000 / num_iterations));
+    spdlog::info("Speedup: {}x", ms_aten_no / ms_cpp_no);
+    spdlog::info("With Dirichlet Noise:");
+    spdlog::info("ATen: {} ms ({} us/call)", ms_aten_yes,
+                 (ms_aten_yes * 1000 / num_iterations));
+    spdlog::info("C++ : {} ms ({} us/call)", ms_cpp_yes,
+                 (ms_cpp_yes * 1000 / num_iterations));
+    spdlog::info("Speedup: {}x", ms_aten_yes / ms_cpp_yes);
 
     // Prevent optimization
     if (sum_aten_no == -1.0)
-        std::cout << sum_aten_no << sum_cpp_no << sum_aten_yes << sum_cpp_yes;
+        spdlog::info("{}{}{}{}", sum_aten_no, sum_cpp_no, sum_aten_yes, sum_cpp_yes);
 
     return 0;
+} catch (const std::exception &error) {
+    spdlog::error("Policy benchmark failed: {}", error.what());
+    return 1;
 }
