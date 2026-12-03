@@ -1,5 +1,6 @@
 import shutil
 import sys
+from python.checkpoint_manager import CheckpointManager
 from python.utils import PROJ_ROOT, BUILD_DIR
 from doit_systemd import *  # noqa: F403
 
@@ -18,13 +19,114 @@ GLOBAL_EXCLUDES = [
     "vcpkg_installed",
 ]
 
+SUPPORTED_GAMES = (("connect4", "Connect4"), ("chess", "Chess"))
+
 NETWORK_PARAM = {
     "name": "network_path",
     "long": "network_path",
     "type": str,
-    "default": str(PROJ_ROOT / "checkpoints" / "scripted" / "AZNetwork_0.pt_scripted"),
-    "help": "Path to the scripted network file",
+    "default": "",
+    "help": "Path to the scripted network file. Defaults to checkpoints/<game>/scripted/AZNetwork_0.pt_scripted",
 }
+
+
+def resolve_network_path(network_path, game="connect4"):
+    if not network_path:
+        game_dir = PROJ_ROOT / "checkpoints" / game
+        file_name = f"{game}_AZNetwork_0.pt_trt"
+
+        trt_path = game_dir / CheckpointManager.tensorrt_dir_name / file_name
+        if trt_path.exists():
+            return str(trt_path)
+
+        scripted_path = game_dir / CheckpointManager.scripted_dir_name / file_name
+        if scripted_path.exists():
+            return str(scripted_path)
+
+        return str(
+            PROJ_ROOT
+            / "checkpoints"
+            / game
+            / "scripted"
+            / f"{game}_AZNetwork_0.pt_scripted"
+        )
+    return network_path
+
+
+def run_protected(cmd):
+    """Run a shell command and wait for it to finish even if Ctrl+C is pressed, allowing children to exit cleanly."""
+    import subprocess
+
+    p = subprocess.Popen(cmd, shell=True)
+    try:
+        p.wait()
+    except KeyboardInterrupt:
+        # Give the child process (like perf) a chance to handle SIGINT and flush data
+        p.wait()
+    return p.returncode == 0
+
+
+def task_patch_torchtrt():
+    """Patch libtorchtrt.so's RUNPATH so C++ binaries can load TensorRT without LD_LIBRARY_PATH.
+
+    torch-tensorrt is built with Bazel and ships with broken $ORIGIN-relative RUNPATH entries
+    that don't resolve after pip install. Since it uses DT_RUNPATH (not DT_RPATH), the parent
+    executable's RPATH cannot compensate. This task appends the real library directories to
+    libtorchtrt.so's own RUNPATH using patchelf, making it work from any context.
+    """
+    import subprocess as _sp
+    import sys as _sys
+
+    def do_patch():
+        try:
+            result = _sp.run(
+                [
+                    _sys.executable,
+                    "-c",
+                    "import torch_tensorrt, nvidia, os, sys; "
+                    "trt = os.path.join(os.path.dirname(torch_tensorrt.__file__), 'lib', 'libtorchtrt.so'); "
+                    "trt_libs = os.path.join(os.path.dirname(os.path.dirname(torch_tensorrt.__file__)), 'tensorrt_libs'); "
+                    "cuda_lib = os.path.join(nvidia.__path__[0], 'cuda_runtime', 'lib'); "
+                    "torch_lib = os.path.realpath(os.path.join(os.path.dirname(torch_tensorrt.__file__), '..', 'torch', 'lib')); "
+                    "print(trt + ':' + trt_libs + ':' + cuda_lib + ':' + torch_lib)",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            if result.returncode != 0:
+                print("torch_tensorrt not found, skipping patch")
+                return True
+            # Take the last colon-bearing line (ignore TRT logger noise on stdout)
+            line = [
+                line
+                for line in result.stdout.strip().splitlines()
+                if line.count(":") >= 3
+            ][-1]
+            libtorchtrt, trt_libs, cuda_lib, torch_lib = line.split(":", 3)
+        except Exception as e:
+            print(f"Could not locate torch_tensorrt libraries: {e}")
+            return True  # soft failure — TRT simply not installed
+
+        rpath_to_add = f"{trt_libs}:{cuda_lib}:{torch_lib}"
+
+        # Idempotency: skip if already patched
+        check = _sp.run(
+            ["patchelf", "--print-rpath", libtorchtrt], capture_output=True, text=True
+        )
+        if trt_libs in check.stdout:
+            print("libtorchtrt.so already patched, skipping")
+            return True
+
+        print(f"Patching {libtorchtrt}")
+        print(f"  Adding RPATH: {rpath_to_add}")
+        r = _sp.run(["patchelf", "--add-rpath", rpath_to_add, libtorchtrt])
+        return r.returncode == 0
+
+    return {
+        "actions": [do_patch],
+        "verbosity": 2,
+        "uptodate": [False],  # always re-check; the action itself is idempotent
+    }
 
 
 def with_report(cmd):
@@ -85,9 +187,7 @@ def get_clang_tidy_cmd(args):
     fd_bin = shutil.which("fd") or shutil.which("fdfind")
     if fd_bin:
         excludes_str = " ".join([f"-E {e}" for e in excludes])
-        return (
-            f"{fd_bin} -e cpp -e h -e hpp {excludes_str} -x clang-tidy -p build {args}"
-        )
+        return f"{fd_bin} -j 4 -e cpp -e h -e hpp {excludes_str} -x clang-tidy -p build {args}"
     else:
         excludes_find = " -o ".join([f"-name {e}" for e in excludes])
         find_cmd = f"find . -type d \\( {excludes_find} \\) -prune -o -type f \\( -name '*.cpp' -o -name '*.h' -o -name '*.hpp' \\) -print"
@@ -135,7 +235,11 @@ def task_lint():
     }
     yield {
         "name": "cpp",
-        "actions": [with_report(get_clang_tidy_cmd(""))],
+        "actions": [
+            with_report(
+                f"{sys.executable} {PROJ_ROOT}/python/utils/clang_tidy_cached.py {PROJ_ROOT} {BUILD_DIR}"
+            )
+        ],
         "task_dep": ["build"],
     }
     yield {
@@ -206,29 +310,61 @@ def task_build():
     compile_commands = BUILD_DIR / "compile_commands.json"
     toolchain = PROJ_ROOT / "vcpkg" / "scripts" / "buildsystems" / "vcpkg.cmake"
 
-    cmake_cmd = (
-        f"cmake -S {PROJ_ROOT} -B {BUILD_DIR} "
-        "-DCMAKE_PREFIX_PATH=$(python -c 'import torch; print(torch.utils.cmake_prefix_path)') "
-        "-DPython3_EXECUTABLE=$(which python) "
-        "-DPYTHON_EXECUTABLE=$(which python) "
-        "-DBUILD_TESTS=ON "
-        "-DVCPKG_MANIFEST_FEATURES=test "
-        f"-DCMAKE_TOOLCHAIN_FILE={toolchain}"
-    )
+    default_build_type = "debug"
+    if cmake_cache.exists():
+        with open(cmake_cache) as f:
+            if "CMAKE_BUILD_TYPE:STRING=Release" in f.read():
+                default_build_type = "release"
 
-    # Automatically use ccache to speed up compilation if the user has it installed
-    if shutil.which("ccache"):
-        cmake_cmd += (
-            " -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache"
+    def build_action(build_type):
+        build_type = build_type.capitalize()
+
+        run_cmake = True
+        if cmake_cache.exists():
+            with open(cmake_cache) as f:
+                if f"CMAKE_BUILD_TYPE:STRING={build_type}" in f.read():
+                    run_cmake = False
+
+        cmake_cmd = (
+            f"cmake -S {PROJ_ROOT} -B {BUILD_DIR} "
+            f"-DCMAKE_BUILD_TYPE={build_type} "
+            "-DCMAKE_PREFIX_PATH=$(python -c 'import torch; print(torch.utils.cmake_prefix_path)') "
+            "-DPython3_EXECUTABLE=$(which python) "
+            "-DPYTHON_EXECUTABLE=$(which python) "
+            "-DBUILD_TESTS=ON "
+            "-DVCPKG_MANIFEST_FEATURES=test "
+            f"-DCMAKE_TOOLCHAIN_FILE={toolchain}"
         )
 
+        if shutil.which("ccache"):
+            cmake_cmd += " -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache"
+
+        if run_cmake:
+            if not run_protected(cmake_cmd):
+                return False
+
+        if not run_protected(f"cmake --build {BUILD_DIR} -j$(nproc)"):
+            return False
+
+        run_protected(
+            f"test -f {compile_commands} && ln -sf {compile_commands} {PROJ_ROOT} || true"
+        )
+        return True
+
     return {
-        "actions": [
-            f"test -f {cmake_cache} || {cmake_cmd}",
-            f"cmake --build {BUILD_DIR} -j$(nproc)",
-            f"test -f {compile_commands} && ln -sf {compile_commands} {PROJ_ROOT} || true",
+        "actions": [build_action],
+        "params": [
+            {
+                "name": "build_type",
+                "short": "t",
+                "long": "type",
+                "type": str,
+                "default": default_build_type,
+                "choices": (("debug", "Debug mode"), ("release", "Release mode")),
+                "help": "Build type (debug or release)",
+            }
         ],
-        "task_dep": ["setup_vcpkg"],
+        "task_dep": ["setup_vcpkg", "patch_torchtrt"],
     }
 
 
@@ -251,8 +387,9 @@ def task_test_train_loss():
 def task_test_cpp():
     """Run C++ tests."""
     test_bin = BUILD_DIR / "inference_server" / "tests" / "inference_server_tests"
+    test_chess = BUILD_DIR / "engine" / "test_chess"
     return {
-        "actions": [with_report(f"{test_bin}")],
+        "actions": [with_report(f"{test_bin}"), with_report(f"{test_chess}")],
         "task_dep": ["build"],
     }
 
@@ -272,7 +409,7 @@ def task_check_all():
             "lint:python",
             "lint:cmake",
             "lint:ts",
-            # "lint:cpp", # Removed because it takes too long to run on every check_all
+            "lint:cpp",
             "validate_connect4_puzzles",
             "test_cpp",
             "test_python",
@@ -296,15 +433,11 @@ def task_test_performance():
     inference_bin = BUILD_DIR / "inference_server" / "inference_server"
 
     def run_evaluator(network_path, mcts_search_depth):
-        import subprocess
-
+        network_path = resolve_network_path(network_path, "connect4")
         cmd = f"{sys.executable} -m performance_evaluation.evaluator --network-path {network_path} --inference-binary {inference_bin}"
         if mcts_search_depth is not None:
             cmd += f" --mcts-search-depth {mcts_search_depth}"
-
-        full_cmd = with_report(cmd)
-        result = subprocess.run(full_cmd, shell=True)
-        return result.returncode == 0
+        return run_protected(cmd)
 
     return {
         "actions": [
@@ -340,13 +473,43 @@ def task_run_game_server():
 def task_benchmark_batch_size():
     """Run the batch size benchmark."""
     inference_bin = BUILD_DIR / "inference_server" / "inference_server"
+
+    def run_benchmark(network_path):
+        network_path = resolve_network_path(network_path, "connect4")
+        cmd = with_report(
+            f"{sys.executable} -m performance_evaluation.benchmark_batch_size --network-path {network_path} --inference-binary {inference_bin}"
+        )
+        return run_protected(cmd)
+
     return {
-        "actions": [
-            with_report(
-                f"{sys.executable} -m performance_evaluation.benchmark_batch_size --network-path %(network_path)s --inference-binary {inference_bin}"
-            )
-        ],
+        "actions": [run_benchmark],
         "params": [NETWORK_PARAM],
+        "task_dep": ["build"],
+    }
+
+
+def task_run_inference_server():
+    """Run the inference server directly from the terminal."""
+    inference_bin = BUILD_DIR / "inference_server" / "inference_server"
+
+    def run_server(network_path, game):
+        network_path = resolve_network_path(network_path, game)
+        cmd = f"{inference_bin} --network-path {network_path} --game {game}"
+        return run_protected(cmd)
+
+    return {
+        "actions": [run_server],
+        "params": [
+            {
+                "name": "game",
+                "long": "game",
+                "type": str,
+                "default": "connect4",
+                "help": "The game to run inference for",
+                "choices": SUPPORTED_GAMES,
+            },
+            NETWORK_PARAM,
+        ],
         "task_dep": ["build"],
     }
 
@@ -360,32 +523,58 @@ def task_clear_db():
     }
 
 
+def _get_profile_params(default_num_games: int, default_thread_count: int) -> list:
+    return [
+        {
+            "name": "game",
+            "short": "g",
+            "long": "game",
+            "type": str,
+            "default": "connect4",
+            "help": "The game to run inference for",
+            "choices": SUPPORTED_GAMES,
+        },
+        NETWORK_PARAM,
+        {
+            "name": "num_games",
+            "long": "num_games",
+            "type": int,
+            "default": default_num_games,
+            "help": "Number of games to profile",
+        },
+        {
+            "name": "thread_count",
+            "long": "thread_count",
+            "type": int,
+            "default": default_thread_count,
+            "help": "Number of threads to use",
+        },
+        {
+            "name": "max_moves",
+            "long": "max_moves",
+            "type": int,
+            "default": 512,
+            "help": "Maximum number of moves per game before forcing a draw",
+        },
+    ]
+
+
 def task_profile_self_play_cachegrind():
     """Run a profiler on the self_play execution using cachegrind."""
     profiling_bin = BUILD_DIR / "engine" / "profiling" / "run_self_play"
+
+    def run_cachegrind(game, network_path, num_games, thread_count, max_moves):
+        network_path = resolve_network_path(network_path, game)
+        cmd = f"valgrind --tool=cachegrind --cachegrind-out-file=cachegrind.out {profiling_bin} {game} {network_path} {num_games} {thread_count} {max_moves}"
+        return run_protected(cmd)
+
     return {
         "actions": [
             f"cmake --build {BUILD_DIR} --target run_self_play -j$(nproc)",
-            f"valgrind --tool=cachegrind --cachegrind-out-file=cachegrind.out {profiling_bin} %(network_path)s %(num_games)s %(thread_count)s",
+            run_cachegrind,
             "echo '\\033[32mRun `kcachegrind cachegrind.out` to view the profiling results.\\033[0m'",
         ],
-        "params": [
-            NETWORK_PARAM,
-            {
-                "name": "num_games",
-                "long": "num_games",
-                "type": int,
-                "default": 2,
-                "help": "Number of games to profile",
-            },
-            {
-                "name": "thread_count",
-                "long": "thread_count",
-                "type": int,
-                "default": 1,
-                "help": "Number of threads to use",
-            },
-        ],
+        "params": _get_profile_params(default_num_games=2, default_thread_count=1),
         "task_dep": ["setup_vcpkg"],
     }
 
@@ -393,28 +582,61 @@ def task_profile_self_play_cachegrind():
 def task_profile_self_play_perf():
     """Run a multithreaded profiler on the self_play execution using Linux perf."""
     profiling_bin = BUILD_DIR / "engine" / "profiling" / "run_self_play"
+
+    def run_perf(game, network_path, num_games, thread_count, max_moves):
+        network_path = resolve_network_path(network_path, game)
+        cmd = f"perf record -g -o perf.data {profiling_bin} {game} {network_path} {num_games} {thread_count} {max_moves}"
+        return run_protected(cmd)
+
     return {
         "actions": [
             f"cmake --build {BUILD_DIR} --target run_self_play -j$(nproc)",
-            f"perf record -g -o perf.data {profiling_bin} %(network_path)s %(num_games)s %(thread_count)s",
+            run_perf,
             "echo '\\033[32mRun `perf report -g` to view the multithreaded profiling results.\\033[0m'",
         ],
-        "params": [
-            NETWORK_PARAM,
-            {
-                "name": "num_games",
-                "long": "num_games",
-                "type": int,
-                "default": 10,
-                "help": "Number of games to profile",
-            },
-            {
-                "name": "thread_count",
-                "long": "thread_count",
-                "type": int,
-                "default": 4,
-                "help": "Number of threads to use (defaults to 4 for multithreaded profiling)",
-            },
-        ],
+        "params": _get_profile_params(default_num_games=10, default_thread_count=4),
         "task_dep": ["setup_vcpkg"],
+    }
+
+
+def task_profile_self_play_kineto():
+    """Run a profiler on the self_play execution using PyTorch Kineto."""
+    profiling_bin = BUILD_DIR / "engine" / "profiling" / "run_self_play"
+
+    def run_kineto(game, network_path, num_games, thread_count, max_moves):
+        network_path = resolve_network_path(network_path, game)
+        out_file = "pytorch_profile.json"
+        cmd = f"{profiling_bin} {game} {network_path} {num_games} {thread_count} {max_moves} {out_file}"
+        return run_protected(cmd)
+
+    return {
+        "actions": [
+            f"cmake --build {BUILD_DIR} --target run_self_play -j$(nproc)",
+            run_kineto,
+            "echo '\\033[32mProfile saved to pytorch_profile.json. Open chrome://tracing or ui.perfetto.dev to view it.\\033[0m'",
+        ],
+        "params": _get_profile_params(default_num_games=2, default_thread_count=1),
+        "task_dep": ["setup_vcpkg"],
+    }
+
+
+def task_generate_tensorrt_models():
+    """Iterate through available checkpoints and generate TensorRT scripted models."""
+
+    def run_generate(max_first_dim):
+        cmd = f"{sys.executable} -m python.tools.generate_tensorrt_models --max_first_dim {max_first_dim}"
+        return run_protected(cmd)
+
+    return {
+        "actions": [run_generate],
+        "params": [
+            {
+                "name": "max_first_dim",
+                "long": "max_first_dim",
+                "type": int,
+                "default": 8192,
+                "help": "Max first dim of input (max TensorRT batch size)",
+            }
+        ],
+        "verbosity": 2,
     }

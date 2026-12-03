@@ -11,6 +11,9 @@
 #include <mutex>
 #include <spdlog/spdlog.h>
 #include <thread>
+#ifdef ALPHAZERO_TRT_LIB_PATH
+#include <dlfcn.h>
+#endif
 
 #include <torch/torch.h> // For torch::Tensor and device
 #include <utility>
@@ -53,13 +56,13 @@ class DynamicBatcher {
             torch::NoGradGuard no_grad;
             auto result = infer_method({batched});
             auto outputs = result.toTuple()->elements();
-            torch::Tensor policy = outputs[0].toTensor().cpu();
+            torch::Tensor policy = outputs[0].toTensor().cpu().contiguous();
             torch::Tensor value = outputs[1].toTensor().cpu().contiguous();
             const float *value_ptr = value.data_ptr<float>();
 
             out.reserve(batch_size);
             for (int64_t i = 0; i < batch_size; ++i) {
-                out.emplace_back(policy[i], value_ptr[i]);
+                out.push_back(inference_result{policy, static_cast<int>(i), value_ptr[i]});
             }
         } catch (const std::exception &e) {
             spdlog::error("Exception caught in execute_tensor_batch: {}", e.what());
@@ -171,7 +174,7 @@ class DynamicBatcher {
     DynamicBatcher(int wait_for_count, int timeout_ms, std::shared_ptr<Network> network,
                    torch::Device device)
         : wait_for_count(wait_for_count), timeout_ms(timeout_ms), network(network),
-          infer_method(network->get_method("infer")), device(device) {
+          infer_method(network->get_method("forward")), device(device) {
         worker = std::thread(&DynamicBatcher::worker_loop, this);
     }
 
@@ -220,6 +223,20 @@ static std::shared_ptr<Network> get_network_func(std::string network_file_path,
                                                  torch::Device device) {
     if (std::filesystem::exists(network_file_path)) {
         try {
+#ifdef ALPHAZERO_TRT_LIB_PATH
+            static const bool trt_runtime_loaded = []() {
+                void *handle = dlopen(ALPHAZERO_TRT_LIB_PATH, RTLD_NOW | RTLD_GLOBAL);
+                if (handle == nullptr) {
+                    const char *dlopen_error = dlerror();
+                    spdlog::warn("Failed to pre-load libtorchtrt from '{}': {}",
+                                 ALPHAZERO_TRT_LIB_PATH,
+                                 dlopen_error != nullptr ? dlopen_error : "unknown error");
+                    return false;
+                }
+                return true;
+            }();
+            (void)trt_runtime_loaded;
+#endif
             return std::make_shared<Network>(torch::jit::load(network_file_path, device));
         } catch (const c10::Error &e) {
             spdlog::error(
