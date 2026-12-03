@@ -155,16 +155,12 @@ int main() try {
 
     spdlog::info("Iterations: {}", num_iterations);
     spdlog::info("No Dirichlet Noise:");
-    spdlog::info("ATen: {} ms ({} us/call)", ms_aten_no,
-                 (ms_aten_no * 1000 / num_iterations));
-    spdlog::info("C++ : {} ms ({} us/call)", ms_cpp_no,
-                 (ms_cpp_no * 1000 / num_iterations));
+    spdlog::info("ATen: {} ms ({} us/call)", ms_aten_no, (ms_aten_no * 1000 / num_iterations));
+    spdlog::info("C++ : {} ms ({} us/call)", ms_cpp_no, (ms_cpp_no * 1000 / num_iterations));
     spdlog::info("Speedup: {}x", ms_aten_no / ms_cpp_no);
     spdlog::info("With Dirichlet Noise:");
-    spdlog::info("ATen: {} ms ({} us/call)", ms_aten_yes,
-                 (ms_aten_yes * 1000 / num_iterations));
-    spdlog::info("C++ : {} ms ({} us/call)", ms_cpp_yes,
-                 (ms_cpp_yes * 1000 / num_iterations));
+    spdlog::info("ATen: {} ms ({} us/call)", ms_aten_yes, (ms_aten_yes * 1000 / num_iterations));
+    spdlog::info("C++ : {} ms ({} us/call)", ms_cpp_yes, (ms_cpp_yes * 1000 / num_iterations));
     spdlog::info("Speedup: {}x", ms_aten_yes / ms_cpp_yes);
 
     // Prevent optimization
