@@ -199,7 +199,7 @@ def check_avoid_mate_in_1(board, expected_ucis):
 
 def check_mate_in_1_or_lose(board, expected_ucis):
     legal = list(board.legal_moves)
-    mate_ucis = set(uci for uci in expected_ucis)
+    mate_ucis = set(expected_ucis)
     for uci in expected_ucis:
         mv = chess.Move.from_uci(uci)
         if mv not in legal:
@@ -228,6 +228,11 @@ CATEGORY_CHECKS = {
     "mate_in_1_or_lose": check_mate_in_1_or_lose,
 }
 
+# These broad search sets have a sentinel move instead of a concrete UCI move.
+# Their folder identifies the evaluation goal, so validate the board itself and
+# leave move quality to the evaluator that consumes the set.
+CATEGORY_ONLY = {"forced_mate", "hard_difficulty", "medium_difficulty"}
+
 
 def process_puzzle(file_path):
     with open(file_path, "r") as f:
@@ -235,7 +240,7 @@ def process_puzzle(file_path):
 
     category = file_path.parent.name
     checker = CATEGORY_CHECKS.get(category)
-    if checker is None:
+    if checker is None and category not in CATEGORY_ONLY:
         return False, f"Unknown category {category}"
 
     try:
@@ -246,7 +251,10 @@ def process_puzzle(file_path):
     if board.is_game_over():
         return False, "Position is already game over"
 
-    expected_ucis = [action_to_uci(a) for a in data.get("expected_moves", [])]
+    expected_moves = data.get("expected_moves", [])
+    if category in CATEGORY_ONLY and expected_moves == [None]:
+        return True, "OK"
+    expected_ucis = [action_to_uci(a) for a in expected_moves]
     if not expected_ucis:
         return False, "No expected_moves"
 

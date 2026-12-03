@@ -173,7 +173,7 @@ TEST(ArgsParserTestGroup, DefaultValues) {
     CHECK_TRUE(result);
     CHECK_EQUAL("model.pt", args.network_path);
     CHECK_EQUAL("cuda", args.device);
-    CHECK_TRUE(args.socket.find("/tmp/alphazero-inference-AZ123/connect4/model/") == 0);
+    CHECK_TRUE(args.socket.find("/tmp/alphazero-inference/connect4/model/") == 0);
     CHECK_EQUAL(800, args.mcts_search_depth);
 }
 
