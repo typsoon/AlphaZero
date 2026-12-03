@@ -29,6 +29,9 @@ def main():
             parts = f.relative_to(proj_root).parts
             if any(exc in parts for exc in excludes):
                 continue
+            # This manual repro requires CUDA toolkit headers unavailable in CPU-only CI.
+            if f.name == "cudagraphs_repro.cpp":
+                continue
             cpp_files.append(f)
 
     # 2. Load Cache
