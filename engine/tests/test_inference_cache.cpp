@@ -112,9 +112,9 @@ TEST(InferenceCacheTests, HashStateAvalanchesOddIndexedCellChanges) {
                 if (from == to)
                     continue;
                 auto a = base;
-                a[plane * 64 + from] = 1.0f;
+                a[static_cast<size_t>(plane) * 64 + from] = 1.0f;
                 auto b = base;
-                b[plane * 64 + to] = 1.0f;
+                b[static_cast<size_t>(plane) * 64 + to] = 1.0f;
                 uint64_t ka = InferenceCache::hash_state(a.data(), a.size());
                 uint64_t kb = InferenceCache::hash_state(b.data(), b.size());
                 ++total;

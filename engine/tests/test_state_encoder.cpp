@@ -41,7 +41,7 @@ TEST(StateEncoderTests, ChessEncoderV1SweepInvariants) {
             // per square: every value is exactly 0 or 1.
             for (int plane : {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18}) {
                 for (int k = 0; k < 64; ++k) {
-                    float v = tensor[plane * 64 + k];
+                    float v = tensor[static_cast<std::size_t>(plane) * 64 + k];
                     CHECK_TRUE(v == 0.0f || v == 1.0f);
                 }
             }

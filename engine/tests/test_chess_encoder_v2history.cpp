@@ -11,10 +11,11 @@ TEST(ChessEncoderV2HistoryTests, RejectsUnsupportedHistoryLengths) {
     CHECK_THROWS(std::invalid_argument, ChessEncoderV2History(2));
     CHECK_THROWS(std::invalid_argument, ChessEncoderV2History(0));
     CHECK_THROWS(std::invalid_argument, ChessEncoderV2History(3));
-    // 1, 4, 8 must NOT throw.
-    ChessEncoderV2History(1);
-    ChessEncoderV2History(4);
-    ChessEncoderV2History(8);
+    // 1, 4, 8 must construct with the corresponding output shape.
+    for (int h : {1, 4, 8}) {
+        ChessEncoderV2History encoder(h);
+        CHECK_EQUAL(14 * h + 7, encoder.state_shape()[0]);
+    }
 }
 
 TEST(ChessEncoderV2HistoryTests, StateShapeMatchesFormula) {
@@ -41,7 +42,8 @@ TEST(ChessEncoderV2HistoryTests, GameStartHasZeroedHistoryFramesAndCorrectAuxPla
     // Frames 1-3 (no history yet) must be all-zero.
     for (int frame = 1; frame < 4; ++frame) {
         for (int k = 0; k < 14 * 64; ++k) {
-            CHECK_EQUAL_TEXT(0.0f, tensor[frame * 14 * 64 + k], "unplayed history frame not zero");
+            CHECK_EQUAL_TEXT(0.0f, tensor[static_cast<std::size_t>(frame) * 14 * 64 + k],
+                             "unplayed history frame not zero");
         }
     }
     // No repetitions possible yet: frame 0's repetition planes (12, 13) must
@@ -84,7 +86,7 @@ TEST(ChessEncoderV2HistoryTests, HistoryPopulatesAfterMovesAndOrdersRecentFirst)
     for (int frame = 0; frame < 4; ++frame) {
         bool any_set = false;
         for (int k = 0; k < 12 * 64; ++k) {
-            if (tensor[frame * 14 * 64 + k] != 0.0f) {
+            if (tensor[static_cast<std::size_t>(frame) * 14 * 64 + k] != 0.0f) {
                 any_set = true;
                 break;
             }
@@ -133,7 +135,7 @@ TEST(ChessEncoderV2HistoryTests, ResetAndSetCustomStateClearHistory) {
     encoder.write_canonical_state(game, tensor.data());
     for (int frame = 1; frame < 4; ++frame) {
         for (int k = 0; k < 14 * 64; ++k) {
-            CHECK_EQUAL(0.0f, tensor[frame * 14 * 64 + k]);
+            CHECK_EQUAL(0.0f, tensor[static_cast<std::size_t>(frame) * 14 * 64 + k]);
         }
     }
 
@@ -143,7 +145,7 @@ TEST(ChessEncoderV2HistoryTests, ResetAndSetCustomStateClearHistory) {
     encoder.write_canonical_state(game, tensor.data());
     for (int frame = 1; frame < 4; ++frame) {
         for (int k = 0; k < 14 * 64; ++k) {
-            CHECK_EQUAL_TEXT(0.0f, tensor[frame * 14 * 64 + k],
+            CHECK_EQUAL_TEXT(0.0f, tensor[static_cast<std::size_t>(frame) * 14 * 64 + k],
                              "set_custom_state must clear prior history");
         }
     }
