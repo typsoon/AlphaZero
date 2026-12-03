@@ -25,7 +25,10 @@ function parseLocation(pathname: string): { view: ViewName; gameId: string } {
   ][]) {
     if (path === base) return { view: name, gameId: '' };
     if (path.startsWith(base + '/')) {
-      return { view: name, gameId: decodeURIComponent(path.slice(base.length + 1)) };
+      return {
+        view: name,
+        gameId: decodeURIComponent(path.slice(base.length + 1)),
+      };
     }
   }
   return { view: 'welcome', gameId: '' };
