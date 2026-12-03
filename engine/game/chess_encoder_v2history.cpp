@@ -3,6 +3,7 @@
 #include "chess.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <stdexcept>
 
 namespace {
@@ -29,10 +30,12 @@ void encode_frame(const Chess::board_t &board, int8_t perspective, int8_t repeti
         }
     }
     if (repetitions_before >= 1) {
-        std::fill(out + 12 * 64, out + 13 * 64, 1.0f);
+        std::fill(out + static_cast<std::ptrdiff_t>(12) * 64,
+                  out + static_cast<std::ptrdiff_t>(13) * 64, 1.0f);
     }
     if (repetitions_before >= 2) {
-        std::fill(out + 13 * 64, out + 14 * 64, 1.0f);
+        std::fill(out + static_cast<std::ptrdiff_t>(13) * 64,
+                  out + static_cast<std::ptrdiff_t>(14) * 64, 1.0f);
     }
 }
 } // namespace
@@ -47,7 +50,7 @@ ChessEncoderV2History::ChessEncoderV2History(int history) : history_(history) {
 void ChessEncoderV2History::write_canonical_state(const GameState &state, float *out_buffer) const {
     const Chess &game = static_cast<const Chess &>(state);
     int total_planes = kHistoryPlanes * history_ + kAuxiliaryPlanes;
-    std::fill(out_buffer, out_buffer + total_planes * 64, 0.0f);
+    std::fill(out_buffer, out_buffer + static_cast<std::ptrdiff_t>(total_planes) * 64, 0.0f);
 
     int8_t perspective = game.player;
 
@@ -65,7 +68,8 @@ void ChessEncoderV2History::write_canonical_state(const GameState &state, float 
         if (hist_idx >= game.history_count)
             break;
         encode_frame(game.history_boards[hist_idx], perspective,
-                     game.history_repetitions_before[hist_idx], out_buffer + frame * 14 * 64);
+                     game.history_repetitions_before[hist_idx],
+                     out_buffer + static_cast<std::ptrdiff_t>(frame) * 14 * 64);
     }
 
     // 7 auxiliary planes for the CURRENT position, appended after all history
@@ -89,7 +93,7 @@ void ChessEncoderV2History::write_canonical_state(const GameState &state, float 
     std::fill(out_buffer + base + 320, out_buffer + base + 384, halfmove_frac);
     // move_count is this engine's ply counter (0 at game start, incremented once
     // per move_piece() call), matching the reference's `ply` exactly.
-    float fullmove_frac = std::min(1.0f, static_cast<float>(game.move_count / 2 + 1) / 200.0f);
+    float fullmove_frac = std::min(1.0f, (static_cast<float>(game.move_count) / 2.0f + 1.0f) / 200.0f);
     std::fill(out_buffer + base + 384, out_buffer + base + 448, fullmove_frac);
 }
 
