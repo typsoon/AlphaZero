@@ -1,9 +1,26 @@
 #include "inference_server_args.hpp"
 
+#include <filesystem>
 #include <iostream>
+#include <random>
 #include <string>
 
 namespace {
+
+std::string generate_random_suffix() {
+    std::random_device random_device;
+    std::uniform_int_distribution<unsigned int> byte_distribution(0, 0xFF);
+    constexpr char hex_digits[] = "0123456789abcdef";
+
+    std::string suffix;
+    suffix.reserve(16);
+    for (int i = 0; i < 8; ++i) {
+        const auto byte = byte_distribution(random_device);
+        suffix.push_back(hex_digits[byte >> 4]);
+        suffix.push_back(hex_digits[byte & 0x0F]);
+    }
+    return suffix;
+}
 
 bool read_option_value(int &index, int argc, char *argv[], const std::string &arg,
                        const std::string &long_name, std::string &out_value, std::string &error) {
@@ -42,7 +59,7 @@ void print_inference_server_usage(const char *program_name) {
               << "  --device <device>       Device to run inference on (default: "
                  "cuda)\n"
               << "  --socket <path>         Unix socket path (default: "
-                 "/tmp/alphazero.sock)\n"
+                 "/tmp/alphazero-inference-AZ123/<network_name>/<uuid>.sock)\n"
               << "  --mcts-search-depth <depth> MCTS search depth (default: 800)\n"
               << "  -h, --help              Show this help message\n";
 }
@@ -96,6 +113,13 @@ bool parse_inference_server_args(int argc, char *argv[], InferenceServerArgs &ar
     if (args.network_path.empty()) {
         error = "Missing required argument: --network-path";
         return false;
+    }
+
+    if (args.socket.empty()) {
+        std::filesystem::path net_path(args.network_path);
+        std::string network_name = net_path.stem().string();
+        args.socket = "/tmp/alphazero-inference-AZ123/" + network_name + "/" +
+                      generate_random_suffix() + ".sock";
     }
 
     return true;
